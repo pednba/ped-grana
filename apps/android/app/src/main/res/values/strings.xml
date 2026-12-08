@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PED Grana</string>
+    <string name="unlock_title">Desbloquear o PED Grana</string>
+    <string name="unlock_subtitle">Use a digital, o rosto ou o bloqueio de tela</string>
+    <string name="unlock_button">Desbloquear</string>
+    <string name="no_lock">Configure um bloqueio de tela (digital, rosto, PIN ou padrão) para usar o PED Grana.</string>
+    <string name="offline">Não consegui falar com o servidor. Confira se a Tailscale está ligada e, se ela usar divisão de túnel por app (App-based split tunneling), se o PED Grana está incluído.</string>
+    <string name="ssl_issuer">emissor %1$s</string>
+    <string name="ssl_error">O certificado do servidor não foi aceito por este aparelho (erro %1$s). Por segurança, o app não continua.</string>
+    <string name="http_error">O servidor respondeu com erro %1$d.</string>
+    <string name="renderer_gone">O componente de páginas do Android parou. Toque para recarregar.</string>
+    <string name="slow">O servidor não respondeu em 20 segundos. Confira se a Tailscale está ligada e, se ela usar divisão de túnel por app (App-based split tunneling), se o PED Grana está incluído.</string>
+    <string name="bio_unlock_subtitle">Use a digital para entrar sem digitar a senha</string>
+    <string name="use_device_lock">Usar PIN ou padrão</string>
+    <string name="cancel">Cancelar</string>
+    <string name="bio_enable_title">Ativar entrada por biometria</string>
+    <string name="bio_enable_subtitle">Confirme com a digital deste celular</string>
+    <string name="bio_revoked">A entrada por biometria foi desativada pelo servidor. Entre com a senha e ative de novo, se quiser.</string>
+    <string name="retry">Tentar de novo</string>
+    <string name="downloading">Baixando para a pasta Download… quando terminar, abra o arquivo pelo app Meus Arquivos.</string>
+    <string name="capture_listener">PED Grana: compras dos apps escolhidos</string>
+    <string name="share_too_big">Este arquivo passa de 10 MB e não pode ser importado.</string>
+    <string name="share_unsupported">Só faturas (.xlsx) e extratos (.ofx) podem ser importados.</string>
+    <string name="share_failed">Não consegui ler o arquivo compartilhado.</string>
+</resources>

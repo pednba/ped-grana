@@ -1,0 +1,13 @@
+packages:
+  - packages/*
+  - apps/*
+allowBuilds:
+  better-sqlite3-multiple-ciphers: true
+  better-sqlite3: true
+  '@node-rs/argon2': true
+  esbuild: true
+# O driver do Drizzle importa "better-sqlite3"; usamos a variante com SQLCipher no lugar dela.
+minimumReleaseAgeExclude:
+  - '@fastify/helmet@13.2.1'
+overrides:
+  better-sqlite3: npm:better-sqlite3-multiple-ciphers@^13.2.0

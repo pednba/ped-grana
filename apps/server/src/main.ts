@@ -1,0 +1,37 @@
+import { buildServer } from '@ped/api';
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+// Banco, WAL e chaveiro legíveis só pelo dono do processo.
+process.umask(0o077);
+
+const here = dirname(fileURLToPath(import.meta.url));
+const env = process.env;
+const bundledMigrations = join(here, 'drizzle');
+
+const app = await buildServer({
+  dataDir: resolve(env.PED_DATA_DIR ?? 'data'),
+  // Pasta dos backups automáticos (ex.: uma pasta sincronizada com o Drive; os arquivos já saem cifrados).
+  backupDir: env.PED_BACKUP_DIR ? resolve(env.PED_BACKUP_DIR) : undefined,
+  webDir: env.PED_WEB_DIR ? resolve(env.PED_WEB_DIR) : undefined,
+  migrationsFolder: existsSync(bundledMigrations) ? bundledMigrations : undefined,
+  idleMinutes: Number(env.PED_IDLE_MINUTES ?? 15),
+  secureCookies: env.PED_INSECURE_COOKIES !== '1',
+  logger: true,
+  // Certificado do domínio (ex.: grana.exemplo.com, apontando para o IP da Tailscale).
+  https:
+    env.PED_TLS_CERT && env.PED_TLS_KEY
+      ? { cert: readFileSync(env.PED_TLS_CERT), key: readFileSync(env.PED_TLS_KEY) }
+      : undefined,
+});
+
+// Padrão: só o loopback, com o `tailscale serve` na frente. Com TLS próprio, escuta no IP da Tailscale
+// (PED_HOST), nunca numa interface pública.
+await app.listen({ host: env.PED_HOST ?? '127.0.0.1', port: Number(env.PED_PORT ?? 8080) });
+
+for (const sig of ['SIGINT', 'SIGTERM'] as const) {
+  process.on(sig, () => {
+    void app.close().then(() => process.exit(0));
+  });
+}

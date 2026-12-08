@@ -1,0 +1,12 @@
+node_modules/
+dist/
+out/
+*.db
+*.db-*
+*.sqlite
+.env*
+fixtures/private/
+data/
+.vite/
+coverage/
+*.tsbuildinfo

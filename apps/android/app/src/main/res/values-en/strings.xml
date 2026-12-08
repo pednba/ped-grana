@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">PED Grana</string>
+    <string name="unlock_title">Unlock PED Grana</string>
+    <string name="unlock_subtitle">Use your fingerprint, face or screen lock</string>
+    <string name="unlock_button">Unlock</string>
+    <string name="no_lock">Set up a screen lock (fingerprint, face, PIN or pattern) to use PED Grana.</string>
+    <string name="offline">Couldn\'t reach the server. Check that Tailscale is on and, if it uses App-based split tunneling, that PED Grana is included.</string>
+    <string name="ssl_issuer">issuer %1$s</string>
+    <string name="ssl_error">This device didn\'t accept the server\'s certificate (error %1$s). For security, the app won\'t continue.</string>
+    <string name="http_error">The server responded with error %1$d.</string>
+    <string name="renderer_gone">Android\'s page component stopped. Tap to reload.</string>
+    <string name="slow">The server didn\'t respond within 20 seconds. Check that Tailscale is on and, if it uses App-based split tunneling, that PED Grana is included.</string>
+    <string name="bio_unlock_subtitle">Use your fingerprint to sign in without typing the password</string>
+    <string name="use_device_lock">Use PIN or pattern</string>
+    <string name="cancel">Cancel</string>
+    <string name="bio_enable_title">Turn on biometric sign-in</string>
+    <string name="bio_enable_subtitle">Confirm with this phone\'s fingerprint</string>
+    <string name="bio_revoked">Biometric sign-in was turned off by the server. Sign in with your password and turn it on again if you want.</string>
+    <string name="retry">Try again</string>
+    <string name="downloading">Downloading to the Download folder… when it\'s done, open the file in the Files app.</string>
+    <string name="capture_listener">PED Grana: purchases from the selected apps</string>
+    <string name="share_too_big">This file is over 10 MB and can\'t be imported.</string>
+    <string name="share_unsupported">Only statements (.xlsx) and bank exports (.ofx) can be imported.</string>
+    <string name="share_failed">Couldn\'t read the shared file.</string>
+</resources>

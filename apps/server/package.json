@@ -1,0 +1,27 @@
+{
+  "name": "@ped/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "PED_INSECURE_COOKIES=1 PED_WEB_DIR=../web/dist tsx watch src/main.ts",
+    "build": "tsup && rm -rf dist/drizzle && cp -r ../../packages/db/drizzle dist/drizzle",
+    "start": "node dist/main.js",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@fastify/cookie": "^11.1.5",
+    "@fastify/helmet": "^13.2.1",
+    "@fastify/static": "^11.0.0",
+    "@node-rs/argon2": "^2.2.2",
+    "@ped/api": "workspace:*",
+    "better-sqlite3": "npm:better-sqlite3-multiple-ciphers@^13.2.0",
+    "drizzle-orm": "^0.45.4",
+    "fastify": "^5.12.8",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "tsup": "^8.5.1",
+    "tsx": "^4.23.15"
+  }
+}

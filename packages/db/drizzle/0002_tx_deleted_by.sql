@@ -1,0 +1,1 @@
+ALTER TABLE `transactions` ADD `deleted_by` text;

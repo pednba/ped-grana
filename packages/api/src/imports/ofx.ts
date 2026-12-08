@@ -1,0 +1,349 @@
+/**
+ * Importação do extrato OFX da conta corrente (documento interno 2.4.3): dedupe por FITID com impressão de
+ * conteúdo como segunda barreira, classificação pelo MEMO, encadeamento de saldo e conciliação do
+ * "FATURA PAGA" com a fatura do cartão.
+ */
+import { addDays, systemTreatment } from '@ped/core';
+import { schema } from '@ped/db';
+import { classifyMemo, matchCardByHint, type OfxStatement } from '@ped/importers';
+import { and, asc, desc, eq, gt, gte, isNull, lte, sql } from 'drizzle-orm';
+import { accountCandidates, isCaptured, mergeIntoAccount } from '../captured';
+import { HttpError } from '../errors';
+import { ImportRun, linkCardPayment, NOW, sha256, ulid } from './common';
+
+const { accounts, accountBalances, cards, importBatches, statements, transactions } = schema;
+
+/** Motivo de revisão para o que o classificador marcou como incerto. Pix enviado só pede categoria. */
+function reviewReason(kind: string, flagged: boolean) {
+  if (kind === 'pix_in') return 'incoming_pix' as const;
+  if (kind === 'transfer_in' || kind === 'transfer_out') return 'possible_own_transfer' as const;
+  if (kind === 'pix_out') return null;
+  return flagged ? ('low_confidence' as const) : null;
+}
+
+export interface OfxTarget {
+  accountId: string | null;
+}
+
+export function importOfx(run: ImportRun, f: OfxStatement, chosenAccountId?: string): OfxTarget {
+  const { tx } = run;
+  if (f.currency !== 'BRL') throw new HttpError(422, `moeda ${f.currency} ainda não é suportada`);
+  const acctHash = sha256(`${f.bankId ?? ''}|${f.branchId ?? ''}|${f.accountId}`);
+
+  let account = tx.select().from(accounts).where(eq(accounts.ofxAcctIdHash, acctHash)).get();
+  if (!account && chosenAccountId) {
+    const chosen = tx.select().from(accounts).where(eq(accounts.id, chosenAccountId)).get();
+    if (!chosen || chosen.deletedAt) throw new HttpError(404, 'conta não encontrada');
+    // Conta já ligada a outro extrato (ex.: arquivo de teste, conta encerrada e reaberta): a escolha explícita
+    // do usuário transfere o vínculo. A troca fica na auditoria do lote (ator import:<lote>).
+    tx.update(accounts)
+      .set({
+        ofxAcctIdHash: acctHash,
+        ofxBankId: f.bankId,
+        version: sql`${accounts.version} + 1`,
+        updatedAt: NOW,
+      })
+      .where(eq(accounts.id, chosen.id))
+      .run();
+    account = { ...chosen, ofxAcctIdHash: acctHash };
+  }
+  const candidates = tx
+    .select({ id: accounts.id, name: accounts.name, hash: accounts.ofxAcctIdHash })
+    .from(accounts)
+    .where(and(isNull(accounts.deletedAt), eq(accounts.active, true)))
+    .all()
+    .map(({ id, name, hash }) => ({ id, name, linked: !!hash }));
+  run.account = {
+    id: account?.id ?? null,
+    name: account?.name ?? null,
+    needsChoice: !account,
+    candidates: account ? [] : candidates,
+    startDate: f.startDate,
+    endDate: f.endDate,
+  };
+
+  // Sem conta: só a classificação, para o usuário conferir antes de escolher (nada é gravado).
+  if (!account) {
+    f.transactions.forEach((t, i) => {
+      const dir = t.amountCents < 0 ? 'debit' : 'credit';
+      const cls = classifyMemo(t.memo, dir);
+      run.counts.lines++;
+      run.lines.push({
+        row: i + 1,
+        date: t.postedDate,
+        description: t.memo,
+        amountCents: -t.amountCents, // contrato da prévia: positivo = saída
+        kind: cls.kind,
+        treatment: systemTreatment(cls.kind) ?? cls.treatment,
+        installment: null,
+        person: null,
+        plasticLast4: null,
+        status: 'new',
+        link: null,
+        review: reviewReason(cls.kind, cls.review),
+      });
+    });
+    return { accountId: null };
+  }
+
+  const cardList = tx.select({ id: cards.id, name: cards.name }).from(cards).all();
+  const seenHere = new Set<string>();
+  const mergedHere = new Set<string>();
+
+  f.transactions.forEach((t, i) => {
+    run.counts.lines++;
+    const dir = t.amountCents < 0 ? 'debit' : 'credit';
+    const cls = classifyMemo(t.memo, dir);
+    const kind = cls.kind;
+    const treatment = systemTreatment(kind) ?? cls.treatment;
+    const fp = `ofx:${sha256(`${acctHash}|${t.fitId}`)}`;
+    const content = sha256(`${t.postedDate}|${t.amountCents}|${t.memo}`);
+    const parsed = { ...t, accountHash: acctHash, contentHash: content };
+    const base = {
+      row: i + 1,
+      date: t.postedDate,
+      description: t.memo,
+      amountCents: -t.amountCents, // contrato da prévia: positivo = saída
+      kind,
+      treatment,
+      installment: null,
+      person: null,
+      plasticLast4: null,
+      link: null as string | null,
+      review: null as string | null,
+    };
+    if (seenHere.has(fp)) {
+      run.counts.known++;
+      run.lines.push({ ...base, status: 'known' });
+      return;
+    }
+    seenHere.add(fp);
+
+    const existing = tx
+      .select({ id: schema.rawRecords.id, parsedJson: schema.rawRecords.parsedJson })
+      .from(schema.rawRecords)
+      .where(eq(schema.rawRecords.fingerprint, fp))
+      .get();
+    if (existing) {
+      const before = JSON.parse(existing.parsedJson ?? '{}') as { contentHash?: string };
+      if (before.contentHash !== content) {
+        // FITID conhecido com conteúdo diferente: vai para revisão em vez de sobrescrever.
+        const changed = run.rawRecord(`${fp}:${content}`, 'ofx', parsed);
+        run.counts.changed++;
+        if (!changed.existed) {
+          run.review('content_changed', {
+            rawRecordId: changed.id,
+            accountId: account.id,
+            detail: { row: i + 1, previousRawRecordId: existing.id },
+          });
+        }
+        run.lines.push({ ...base, status: 'changed', review: 'content_changed' });
+        return;
+      }
+      if (run.activeTransactionOf(existing.id)) {
+        run.counts.known++;
+        run.lines.push({ ...base, status: 'known' });
+        return;
+      }
+    }
+
+    const raw = existing ? { id: existing.id, existed: true } : run.rawRecord(fp, 'ofx', parsed);
+    const reason = reviewReason(kind, cls.review);
+    const id = ulid();
+    let cardId: string | null = null;
+    let statementId: string | null = null;
+    let link: string | null = null;
+
+    if (kind === 'card_payment' && dir === 'debit') {
+      const amount = -t.amountCents;
+      const hinted = matchCardByHint(cls.cardHint ?? '', cardList);
+      const pool = hinted.length ? hinted : cardList.map((c) => c.id);
+      const sts = tx
+        .select({ id: statements.id, cardId: statements.cardId, bank: statements.bankTotalCents })
+        .from(statements)
+        .where(
+          and(
+            gte(statements.dueDate, addDays(t.postedDate, -10)),
+            lte(statements.dueDate, addDays(t.postedDate, 10)),
+          ),
+        )
+        .all()
+        .filter((s) => pool.includes(s.cardId));
+      const byAmount = sts.filter((s) => s.bank === amount);
+      const st = byAmount.length === 1 ? byAmount[0] : sts.length === 1 && hinted.length ? sts[0] : undefined;
+      if (st) {
+        cardId = st.cardId;
+        statementId = st.id;
+      } else if (hinted.length === 1) {
+        cardId = hinted[0]!;
+      }
+      if (cardId) link = `fatura de ${cardList.find((c) => c.id === cardId)?.name ?? 'cartão'}`;
+    }
+
+    // 4.1: débito já lançado à mão na conta, ou compra capturada num cartão do titular usado no débito.
+    let dupReview: 'possible_duplicate' | null = null;
+    let dupOf: string[] = [];
+    if (dir === 'debit' && kind !== 'card_payment') {
+      const cands = accountCandidates(tx, {
+        accountId: account.id,
+        ownerPersonId: account.ownerPersonId,
+        amountCents: -t.amountCents,
+        date: t.postedDate,
+      }).filter((c) => !mergedHere.has(c));
+      if (cands.length === 1) {
+        const target = cands[0]!;
+        const captured = isCaptured(tx, target);
+        const before = mergeIntoAccount(tx, target, {
+          rawRecordId: raw.id,
+          accountId: account.id,
+          date: t.postedDate,
+          description: t.memo,
+          counterparty: cls.counterparty ?? null,
+          merchantId:
+            (kind === 'debit' || kind === 'bill_payment') && cls.counterparty
+              ? run.merchant(cls.counterparty)
+              : null,
+        });
+        mergedHere.add(target);
+        run.capturedMerged.push({ transactionId: target, rawRecordId: raw.id, before });
+        run.counts.known++;
+        run.lines.push({
+          ...base,
+          status: 'known',
+          link: captured ? 'compra capturada no celular' : 'lançamento manual',
+        });
+        return;
+      }
+      if (cands.length > 1) {
+        dupReview = 'possible_duplicate';
+        dupOf = cands;
+      }
+    }
+
+    tx.insert(transactions)
+      .values({
+        id,
+        kind,
+        direction: dir,
+        amountCents: Math.abs(t.amountCents),
+        purchaseDate: t.postedDate,
+        postingDate: t.postedDate,
+        accountId: account.id,
+        cardId,
+        statementId,
+        personId: account.ownerPersonId,
+        competenceDate: t.postedDate,
+        descriptionRaw: t.memo,
+        counterparty: cls.counterparty ?? null,
+        merchantId:
+          (kind === 'debit' || kind === 'bill_payment') && cls.counterparty
+            ? run.merchant(cls.counterparty)
+            : null,
+        importBatchId: run.batchId,
+        treatment,
+        reviewStatus: reason || dupReview ? 'pending' : 'reviewed',
+      })
+      .run();
+    run.source(id, raw.id);
+    if (reason) {
+      run.review(reason, { transactionId: id, rawRecordId: raw.id, accountId: account.id });
+    }
+    if (dupReview) {
+      run.review(dupReview, {
+        transactionId: id,
+        rawRecordId: raw.id,
+        accountId: account.id,
+        detail: { row: i + 1, existing: dupOf },
+      });
+    }
+    if (kind === 'card_payment' && dir === 'debit') {
+      const other = linkCardPayment(tx, {
+        id,
+        amountCents: -t.amountCents,
+        date: t.postedDate,
+        cardId,
+        leg: 'out',
+      });
+      if (other) link = `${link ?? 'pagamento'} · conciliado com a fatura`;
+    }
+    run.counts.new++;
+    run.lines.push({ ...base, status: 'new', link, review: reason ?? dupReview });
+  });
+
+  // Encadeamento de saldo: um saldo conhecido (anterior, ou posterior quando o arquivo é mais antigo) mais
+  // ou menos os lançamentos entre as duas datas tem de dar o saldo final do arquivo.
+  if (f.ledgerBalanceCents !== null && f.ledgerBalanceDate) {
+    const asOf = f.ledgerBalanceDate;
+    const known = (after: boolean) =>
+      tx
+        .select({ date: accountBalances.asOfDate, cents: accountBalances.balanceCents })
+        .from(accountBalances)
+        .leftJoin(importBatches, eq(importBatches.id, accountBalances.sourceImportBatchId))
+        .where(
+          and(
+            eq(accountBalances.accountId, account.id),
+            after ? sql`${accountBalances.asOfDate} >= ${asOf}` : sql`${accountBalances.asOfDate} < ${asOf}`,
+            // Só saldos de extrato: um acerto manual (ex.: zerar para acertar contas) não é saldo do banco.
+            eq(importBatches.status, 'committed'),
+          ),
+        )
+        .orderBy(
+          after ? asc(accountBalances.asOfDate) : desc(accountBalances.asOfDate),
+          desc(accountBalances.id),
+        )
+        .get();
+    /** Σ com sinal dos lançamentos ativos da conta em (from, to]. */
+    const net = (from: string, to: string) =>
+      Number(
+        tx
+          .select({
+            s: sql<number>`coalesce(sum(case when ${transactions.direction} = 'credit' then ${transactions.amountCents} else -${transactions.amountCents} end), 0)`,
+          })
+          .from(transactions)
+          .where(
+            and(
+              eq(transactions.accountId, account.id),
+              isNull(transactions.deletedAt),
+              gt(transactions.postingDate, from),
+              lte(transactions.postingDate, to),
+            ),
+          )
+          .get()?.s ?? 0,
+      );
+    const opening =
+      account.openingBalanceCents !== null && account.openingBalanceDate && account.openingBalanceDate < asOf
+        ? { date: account.openingBalanceDate, cents: account.openingBalanceCents }
+        : undefined;
+    const prev = known(false) ?? opening;
+    const next = prev ? undefined : known(true);
+    const base = prev ?? next ?? null;
+    let expected: number | null = null;
+    if (prev) expected = prev.cents + net(prev.date, asOf);
+    else if (next) expected = next.cents - net(asOf, next.date);
+    const status = expected === null ? 'unchecked' : expected === f.ledgerBalanceCents ? 'ok' : 'mismatch';
+    run.balance = {
+      status,
+      previousCents: base?.cents ?? null,
+      previousDate: base?.date ?? null,
+      expectedCents: expected,
+      ledgerCents: f.ledgerBalanceCents,
+      ledgerDate: asOf,
+    };
+    tx.insert(accountBalances)
+      .values({
+        id: ulid(),
+        accountId: account.id,
+        asOfDate: asOf,
+        balanceCents: f.ledgerBalanceCents,
+        sourceImportBatchId: run.batchId,
+      })
+      .run();
+    if (status === 'mismatch') {
+      run.review('balance_mismatch', {
+        accountId: account.id,
+        detail: { asOf, expectedCents: expected, ledgerCents: f.ledgerBalanceCents },
+      });
+    }
+  }
+  return { accountId: account.id };
+}
