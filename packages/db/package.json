@@ -1,0 +1,23 @@
+{
+  "name": "@ped/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "generate": "drizzle-kit generate"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "@ped/core": "workspace:*",
+    "better-sqlite3": "npm:better-sqlite3-multiple-ciphers@^13.2.0",
+    "drizzle-orm": "^0.45.4"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
+    "drizzle-kit": "^0.31.11"
+  }
+}

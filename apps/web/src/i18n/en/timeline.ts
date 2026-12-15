@@ -1,0 +1,67 @@
+/** Inglês: Linha do tempo do Google (Mais › Dados e "Onde você esteve" no lançamento). Chave = texto original em português. */
+export default {
+  'Linha do tempo do Google': 'Google Timeline',
+  'onde você esteve, para ajudar a categorizar': 'where you have been, to help categorize',
+  '{n} visita, {period}': '{n} visit, {period}',
+  '{n} visitas, {period}': '{n} visits, {period}',
+  'de {from} a {to}': 'from {from} to {to}',
+  'Traga do Google Maps onde você esteve: ajuda a descobrir o que foi cada gasto (a feira de terça, o posto da viagem). Do arquivo ficam só as visitas (lugar, dia e hora), no banco cifrado; trajetos e o resto são descartados.':
+    'Bring in where you have been from Google Maps: it helps work out what each expense was (the Tuesday market, the gas station on the trip). Only the visits (place, day and time) are kept, in the encrypted database; routes and everything else are discarded.',
+  'Como exportar do celular': 'How to export from the phone',
+  'Configurações do Android › Localização › Serviços de localização › Linha do tempo.':
+    'Android Settings › Location › Location services › Timeline.',
+  'Toque em "Exportar dados da Linha do tempo" e salve o arquivo .json.':
+    'Tap "Export Timeline data" and save the .json file.',
+  'Escolha esse arquivo aqui embaixo.': 'Choose that file below.',
+  'Gravada: {n} visita em {places} lugares, {period}.': 'Saved: {n} visit in {places} places, {period}.',
+  'Gravadas: {n} visitas em {places} lugares, {period}.': 'Saved: {n} visits in {places} places, {period}.',
+  'Última importação: {when}.': 'Last import: {when}.',
+  'Arquivo da Linha do tempo (.json)': 'Timeline file (.json)',
+  'Lendo o arquivo…': 'Reading the file…',
+  'Ler o arquivo': 'Read the file',
+  '{n} visita, {period}.': '{n} visit, {period}.',
+  '{n} visitas, {period}.': '{n} visits, {period}.',
+  'Em {n} lugar diferente.': 'In {n} different place.',
+  'Em {n} lugares diferentes.': 'In {n} different places.',
+  '{n} com nome do lugar.': '{n} with the place name.',
+  'O arquivo não traz o nome dos lugares, só onde ficam.':
+    'The file does not include place names, only where they are.',
+  '{n} já estava gravada.': '{n} was already saved.',
+  '{n} já estavam gravadas.': '{n} were already saved.',
+  Gravar: 'Save',
+  '{n} visita nova gravada.': '{n} new visit saved.',
+  '{n} visitas novas gravadas.': '{n} new visits saved.',
+  'Visitas apagadas.': 'Visits deleted.',
+  'Apagar visitas importadas': 'Delete imported visits',
+  'Apagar {n} visita?': 'Delete {n} visit?',
+  'Apagar {n} visitas?': 'Delete {n} visits?',
+  Casa: 'Home',
+  Trabalho: 'Work',
+  'Lugar sem nome': 'Unnamed place',
+  'Onde você esteve nesse dia': 'Where you were that day',
+  'ver no mapa': 'see on map',
+  '{n} lugar ganhou nome.': '{n} place got a name.',
+  '{n} lugares ganharam nome.': '{n} places got a name.',
+  '{n} o Google não achou.': '{n} not found by Google.',
+  'Nome dos lugares': 'Place names',
+  'O arquivo do celular só diz onde fica cada lugar. Com uma chave sua da Places API do Google, o app busca o nome e o tipo (uma vez por lugar) e guarda no banco cifrado. O Google cobra por busca, mas dá 5.000 por mês de graça.':
+    'The phone file only says where each place is. With your own Google Places API key, the app looks up the name and type (once per place) and keeps them in the encrypted database. Google charges per lookup, but the first 5,000 each month are free.',
+  '{n} lugar com nome': '{n} named place',
+  '{n} lugares com nome': '{n} named places',
+  '{n} sem nome': '{n} unnamed',
+  'Buscando…': 'Looking up…',
+  'Buscar nomes (até {n})': 'Look up names (up to {n})',
+  'Remover a chave do Google?': 'Remove the Google key?',
+  'Como criar a chave': 'How to create the key',
+  'Entre em console.cloud.google.com e crie um projeto (precisa de faturamento ativo).':
+    'Go to console.cloud.google.com and create a project (billing must be enabled).',
+  'Em APIs e serviços › Biblioteca, ative a "Places API (New)".':
+    'In APIs & Services › Library, enable "Places API (New)".',
+  'Em Credenciais, crie uma chave de API e restrinja-a à Places API (New). Cole a chave aqui.':
+    'In Credentials, create an API key and restrict it to Places API (New). Paste the key here.',
+  'Chave da Places API do Google': 'Google Places API key',
+  'Lugares na IA': 'Places in AI',
+  'Usar os lugares do dia nas sugestões da IA': "Use the day's places in AI suggestions",
+  'Junto de cada gasto, a IA recebe os lugares onde você esteve nos dias em que ele apareceu (sem casa e trabalho): o que se repete é o provável, como um Pix feito sempre no mesmo mercado. Só lugares com nome entram.':
+    'Along with each expense, the AI gets the places you were on the days it showed up (except home and work): the one that repeats is the likely one, like a Pix always made at the same market. Only named places are sent.',
+};

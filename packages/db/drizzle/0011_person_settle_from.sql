@@ -1,0 +1,1 @@
+ALTER TABLE `people` ADD `settle_from` text;

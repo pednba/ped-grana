@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0F5D4B" />
+    <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+    <title>Política de privacidade · PED Grana</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f7f6f2;
+        --fg: #1d2420;
+        --muted: #5b655f;
+        --brand: #0f5d4b;
+        --line: #dcdcd4;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #121614;
+          --fg: #e8ebe9;
+          --muted: #a3aca7;
+          --brand: #f2b441;
+          --line: #2a312d;
+        }
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          16px/1.6 system-ui,
+          -apple-system,
+          'Segoe UI',
+          Roboto,
+          sans-serif;
+      }
+      main {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 32px 20px 64px;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 8px;
+      }
+      header img {
+        width: 44px;
+        height: 44px;
+      }
+      h1 {
+        font-size: 1.6rem;
+        margin: 0;
+      }
+      h2 {
+        font-size: 1.1rem;
+        margin: 32px 0 8px;
+        padding-top: 16px;
+        border-top: 1px solid var(--line);
+        color: var(--brand);
+      }
+      .muted {
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      a {
+        color: var(--brand);
+      }
+      li {
+        margin: 4px 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="/logo.svg" alt="" />
+        <h1>Política de privacidade do PED Grana</h1>
+      </header>
+      <p><a href="privacy.html" lang="en">English version</a></p>
+      <p class="muted">Última atualização: 8 de dezembro de 2026.</p>
+
+      <p>
+        O PED Grana é um aplicativo de finanças pessoais de uso privado. Ele roda num servidor próprio do seu
+        responsável, acessível apenas por uma rede privada, e não é oferecido ao público. Esta política
+        explica quais dados o app trata, como os protege e quais são os seus direitos, de acordo com a Lei
+        Geral de Proteção de Dados (Lei 13.709/2018, LGPD).
+      </p>
+
+      <h2>1. Dados tratados</h2>
+      <ul>
+        <li>
+          <strong>Dados financeiros que você importa ou digita:</strong> contas, cartões, extratos, faturas,
+          lançamentos, categorias, etiquetas, regras e pessoas cadastradas (como dependentes ou terceiros).
+        </li>
+        <li>
+          <strong>Senha do app:</strong> não é guardada. Dela se deriva a chave que abre o banco de dados
+          cifrado.
+        </li>
+        <li>
+          <strong>Notificações de apps financeiros (app Android, opcional):</strong> se você ligar o acesso às
+          notificações nas configurações do Android, o app lê <em>somente</em> as notificações dos apps que
+          você marcar (por exemplo, carteira digital ou banco), para registrar compras e Pix sem digitação. De
+          cada uma guarda o app de origem, a hora, o título e o texto. Notificações de qualquer outro app são
+          ignoradas e não saem do celular. Você desliga a qualquer momento, no app ou nas configurações do
+          Android.
+        </li>
+        <li>
+          <strong>Registros técnicos:</strong> histórico de alterações (quem mudou o quê e quando) e um
+          registro de eventos (backup, exportação, conexões) sem conteúdo financeiro, senhas ou tokens.
+        </li>
+      </ul>
+
+      <h2>2. Como os dados são protegidos</h2>
+      <ul>
+        <li>O banco de dados é cifrado (SQLCipher) e só abre com a senha do app.</li>
+        <li>Os backups são arquivos cifrados; sem a senha da época, ninguém consegue lê-los.</li>
+        <li>
+          O acesso acontece só pela rede privada, com HTTPS, limite de tentativas de senha e encerramento da
+          sessão por inatividade.
+        </li>
+        <li>Credenciais de integrações ficam dentro do banco cifrado e nunca aparecem em logs.</li>
+        <li>
+          As notificações lidas esperam o envio numa fila cifrada no próprio celular (chave guardada no
+          Android Keystore) e vão só para o servidor do app, por HTTPS, com um token do aparelho que pode ser
+          revogado. Não são enviadas a terceiros.
+        </li>
+      </ul>
+
+      <h2>3. Para que os dados são usados</h2>
+      <p>
+        Exclusivamente para organizar as finanças do próprio usuário: categorizar lançamentos, acompanhar
+        faturas, saldos e transferências. Não há publicidade, venda de dados, perfilamento para terceiros nem
+        ferramentas de análise de uso.
+      </p>
+
+      <h2>4. Serviços de terceiros (opcionais)</h2>
+      <ul>
+        <li>
+          <strong>Google Drive:</strong> se você conectar sua conta, o app pede apenas a permissão
+          <em>drive.file</em>, que dá acesso somente às pastas e arquivos criados pelo próprio app. Ele usa
+          essa permissão só para guardar cópias dos backups, que já saem cifrados: o Google não consegue ler o
+          conteúdo. O app não lê, não analisa e não compartilha nenhum outro arquivo do seu Drive. O uso e a
+          transferência de informações recebidas das APIs do Google seguem a
+          <a href="https://developers.google.com/terms/api-services-user-data-policy" rel="noopener"
+            >Política de Dados do Usuário dos Serviços de API do Google</a
+          >, incluindo os requisitos de Uso Limitado. Você pode desconectar a qualquer momento no app ou em
+          <a href="https://myaccount.google.com/permissions" rel="noopener"
+            >myaccount.google.com/permissions</a
+          >.
+        </li>
+        <li>
+          <strong>Cloudflare Turnstile:</strong> se a proteção do login estiver ativa, a Cloudflare recebe
+          sinais técnicos do navegador (como endereço IP e tipo de navegador) na tela de login, só para
+          confirmar que quem está entrando é uma pessoa. Veja a
+          <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener">política da Cloudflare</a>.
+        </li>
+        <li>
+          <strong>Categorização por IA (Anthropic):</strong> desligada por padrão. Só funciona se você
+          cadastrar a sua própria chave da API da Anthropic e ligar o recurso em Mais › Categorização por IA.
+          Ligada, uma vez por noite são enviados à Anthropic, para os gastos que ficaram sem categoria, apenas
+          a descrição do estabelecimento como vem no extrato (sem datas e com números longos mascarados), o
+          valor e a lista das suas categorias. Não são enviados nomes de contas, cartões, saldos nem pessoas
+          cadastradas. A chave fica guardada no banco cifrado e pode ser removida a qualquer momento, o que
+          desliga o recurso. Veja a
+          <a href="https://www.anthropic.com/legal/privacy" rel="noopener">política da Anthropic</a>.
+        </li>
+      </ul>
+      <p>
+        O app não se conecta a bancos, não realiza pagamentos nem transferências e não altera dados bancários.
+        As informações financeiras vêm apenas dos arquivos que você importa.
+      </p>
+
+      <h2>5. Cookies</h2>
+      <p>
+        Apenas um cookie de sessão, estritamente necessário para manter você conectado. Ele não é acessível a
+        scripts e não é usado para rastreamento.
+      </p>
+
+      <h2>6. Por quanto tempo os dados ficam guardados</h2>
+      <p>
+        Enquanto você usar o app. Os backups seguem um rodízio (os automáticos mais recentes e alguns
+        manuais); os antigos são apagados. No Google Drive vale o mesmo rodízio, e os antigos vão para a
+        lixeira do Drive, onde o Google os remove após 30 dias. Nenhum lançamento original é apagado
+        automaticamente.
+      </p>
+
+      <h2>7. Seus direitos</h2>
+      <ul>
+        <li>
+          <strong>Acesso e portabilidade:</strong> exporte tudo em JSON ou CSV em Mais › Backup e dados.
+        </li>
+        <li><strong>Correção:</strong> edite qualquer lançamento ou cadastro no app.</li>
+        <li>
+          <strong>Eliminação:</strong> use “Apagar tudo” em Mais › Backup e dados (com opção de apagar também
+          os backups).
+        </li>
+        <li>
+          <strong>Revogação:</strong> desconecte o Google Drive ou desative a proteção do login a qualquer
+          momento.
+        </li>
+      </ul>
+
+      <h2>8. Alterações nesta política</h2>
+      <p>Mudanças serão publicadas nesta página, com a data de atualização no topo.</p>
+
+      <h2>9. Contato</h2>
+      <p>
+        Dúvidas sobre esta política ou sobre seus dados: fale com o responsável pelo app pelo site
+        <a href="https://pedconsultoria.com" rel="noopener">pedconsultoria.com</a>.
+      </p>
+
+      <p class="muted"><a href="/">Voltar ao PED Grana</a></p>
+    </main>
+  </body>
+</html>

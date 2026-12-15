@@ -1,0 +1,21 @@
+# systemd (usuário dedicado, sem Docker). Copiar para /etc/systemd/system/ e ajustar os caminhos.
+[Unit]
+Description=PED Grana
+After=network-online.target tailscaled.service
+
+[Service]
+User=pedgrana
+WorkingDirectory=/opt/ped-grana/apps/server
+Environment=NODE_ENV=production PED_DATA_DIR=/var/lib/ped-grana PED_WEB_DIR=/opt/ped-grana/apps/web/dist PED_PORT=8080
+ExecStart=/usr/bin/node dist/main.js
+Restart=on-failure
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+StateDirectory=ped-grana
+StateDirectoryMode=0700
+
+[Install]
+WantedBy=multi-user.target
