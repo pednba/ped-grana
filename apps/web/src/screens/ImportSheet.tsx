@@ -551,6 +551,14 @@ function SummaryView({ s }: { s: ImportSummary }) {
               <>
                 <dt className="text-muted">{t('Esperado')}</dt>
                 <dd className="num text-right">{brl(s.balance.expectedCents)}</dd>
+                {s.balance.previousCents != null && s.balance.previousDate && (
+                  <>
+                    <dt className="text-muted">{t('Saldo anterior')}</dt>
+                    <dd className="num text-right">
+                      {brl(s.balance.previousCents)} {t('em {d}', { d: dayMonth(s.balance.previousDate) })}
+                    </dd>
+                  </>
+                )}
               </>
             )}
             {s.balance.status === 'unchecked' && (

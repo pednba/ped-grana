@@ -6,7 +6,7 @@
 import { systemTreatment } from '@ped/core';
 import { schema } from '@ped/db';
 import { classifyMemo, type OfxStatement } from '@ped/importers';
-import { and, asc, desc, eq, gt, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, lte, sql } from 'drizzle-orm';
 import { accountCandidates, isCaptured, mergeIntoAccount } from '../captured';
 import { HttpError } from '../errors';
 import { findPaidStatement, ImportRun, linkCardPayment, NOW, sha256, ulid } from './common';
@@ -191,6 +191,24 @@ export function importOfx(run: ImportRun, f: OfxStatement, chosenAccountId?: str
         date: t.postedDate,
         direction: dir,
       }).filter((c) => !mergedHere.has(c));
+      // Candidatos indistinguíveis (mesmo valor, dia e contraparte; ex.: dois Pix iguais) formam um grupo:
+      // a linha do extrato funde com o primeiro e a seguinte, igual, com o próximo.
+      if (cands.length > 1) {
+        const rows = tx
+          .select({
+            id: transactions.id,
+            counterparty: transactions.counterparty,
+            purchaseDate: transactions.purchaseDate,
+            cardId: transactions.cardId,
+          })
+          .from(transactions)
+          .where(inArray(transactions.id, cands))
+          .orderBy(asc(transactions.id))
+          .all();
+        const k = (r: (typeof rows)[number]) => `${r.counterparty ?? ''}|${r.purchaseDate}|${r.cardId ?? ''}`;
+        if (rows.length === cands.length && rows.every((r) => isCaptured(tx, r.id) && k(r) === k(rows[0]!)))
+          cands.splice(0, cands.length, rows[0]!.id);
+      }
       if (cands.length === 1) {
         const target = cands[0]!;
         const captured = isCaptured(tx, target);
@@ -279,9 +297,13 @@ export function importOfx(run: ImportRun, f: OfxStatement, chosenAccountId?: str
   // ou menos os lançamentos entre as duas datas tem de dar o saldo final do arquivo.
   if (f.ledgerBalanceCents !== null && f.ledgerBalanceDate) {
     const asOf = f.ledgerBalanceDate;
-    const known = (after: boolean) =>
+    const known = (after: boolean, skip = 0) =>
       tx
-        .select({ date: accountBalances.asOfDate, cents: accountBalances.balanceCents })
+        .select({
+          date: accountBalances.asOfDate,
+          cents: accountBalances.balanceCents,
+          batch: accountBalances.sourceImportBatchId,
+        })
         .from(accountBalances)
         .leftJoin(importBatches, eq(importBatches.id, accountBalances.sourceImportBatchId))
         .where(
@@ -296,6 +318,8 @@ export function importOfx(run: ImportRun, f: OfxStatement, chosenAccountId?: str
           after ? asc(accountBalances.asOfDate) : desc(accountBalances.asOfDate),
           desc(accountBalances.id),
         )
+        .limit(1)
+        .offset(skip)
         .get();
     /** Σ com sinal dos lançamentos ativos da conta em (from, to]. */
     const net = (from: string, to: string) =>
@@ -315,16 +339,56 @@ export function importOfx(run: ImportRun, f: OfxStatement, chosenAccountId?: str
           )
           .get()?.s ?? 0,
       );
+    /**
+     * O saldo de um extrato é o do momento em que foi baixado: lançamentos do mesmo dia feitos depois (Pix da
+     * tarde, num extrato da madrugada) não estão nele. Soma os lançamentos ativos da conta nesse dia que não
+     * vieram desse extrato (nem por linha dele, nem fundidos a uma linha dele).
+     */
+    const laterSameDay = (date: string, batchId: string | null) =>
+      batchId === null
+        ? 0
+        : Number(
+            tx
+              .select({
+                s: sql<number>`coalesce(sum(case when ${transactions.direction} = 'credit' then ${transactions.amountCents} else -${transactions.amountCents} end), 0)`,
+              })
+              .from(transactions)
+              .where(
+                and(
+                  eq(transactions.accountId, account.id),
+                  isNull(transactions.deletedAt),
+                  eq(transactions.postingDate, date),
+                  sql`coalesce(${transactions.importBatchId}, '') <> ${batchId}`,
+                  sql`not exists (select 1 from transaction_sources ts join raw_records rr on rr.id = ts.raw_record_id where ts.transaction_id = ${transactions.id} and rr.import_batch_id = ${batchId})`,
+                ),
+              )
+              .get()?.s ?? 0,
+          );
     const opening =
       account.openingBalanceCents !== null && account.openingBalanceDate && account.openingBalanceDate < asOf
         ? { date: account.openingBalanceDate, cents: account.openingBalanceCents }
         : undefined;
-    const prev = known(false) ?? opening;
+    const expectedFrom = (p: { date: string; cents: number; batch?: string | null }) =>
+      p.cents + net(p.date, asOf) + laterSameDay(p.date, p.batch ?? null);
+    let prev = known(false) ?? opening;
+    // Um saldo anterior gravado errado não deve travar o extrato: se o mais recente não fecha, tenta os
+    // anteriores mais antigos e usa o primeiro que bate exato.
+    if (prev && expectedFrom(prev) !== f.ledgerBalanceCents) {
+      for (let skip = 1; skip <= 4; skip++) {
+        const older = known(false, skip);
+        if (!older) break;
+        if (expectedFrom(older) === f.ledgerBalanceCents) {
+          prev = older;
+          break;
+        }
+      }
+    }
     const next = prev ? undefined : known(true);
     const base = prev ?? next ?? null;
     let expected: number | null = null;
-    if (prev) expected = prev.cents + net(prev.date, asOf);
-    else if (next) expected = next.cents - net(asOf, next.date);
+    if (prev) {
+      expected = expectedFrom(prev);
+    } else if (next) expected = next.cents - net(asOf, next.date);
     const status = expected === null ? 'unchecked' : expected === f.ledgerBalanceCents ? 'ok' : 'mismatch';
     run.balance = {
       status,

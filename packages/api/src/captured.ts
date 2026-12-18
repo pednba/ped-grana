@@ -302,15 +302,29 @@ export function materializeCapture(tx: Db, c: Capture, links = readCaptureLinks(
     target = { cardId: null, plasticId: null, accountId: acc.id, personId: acc.ownerPersonId };
   } else {
     const byLast4 = c.cardLast4 ? cardOf(tx, c.cardLast4) : null;
-    const byLabel = !byLast4
-      ? c.cardLabel
-        ? cardByLabel(tx, c.cardLabel, c.institution, links)
-        : cardByApp(tx, c.packageName, links)
-      : null;
-    const holder = byLabel
+    const named = !byLast4 && c.cardLabel ? cardByLabel(tx, c.cardLabel, c.institution, links) : null;
+    // Nome ambíguo ou desconhecido ("Itau"): cai no cartão padrão do app, como antes de ler o nome.
+    const byLabel = !byLast4 ? (named ?? cardByApp(tx, c.packageName, links)) : null;
+    let holder = byLabel
       ? (tx.select({ holder: cards.holderPersonId }).from(cards).where(eq(cards.id, byLabel)).get()?.holder ??
         null)
       : null;
+    if (named) {
+      // Aviso só com o nome do cartão: se ele tem um único plástico adicional ativo com pessoa, a compra é dela
+      // (a fatura confirma o plástico depois). Sem adicional cadastrado, segue com o titular.
+      const extra = tx
+        .select({ personId: cardPlastics.personId })
+        .from(cardPlastics)
+        .where(
+          and(
+            eq(cardPlastics.cardId, named),
+            eq(cardPlastics.kind, 'additional'),
+            eq(cardPlastics.active, true),
+          ),
+        )
+        .all();
+      if (extra.length === 1 && extra[0]!.personId) holder = extra[0]!.personId;
+    }
     const card = byLast4 ?? (byLabel ? { cardId: byLabel, plasticId: null, personId: holder } : null);
     if (!card) return null;
     target = { ...card, accountId: null };

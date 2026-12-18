@@ -1,8 +1,15 @@
 # PED Grana
 
-Finanças pessoais auto-hospedadas, com o celular como interface principal: uma UI React (PWA) servida por um servidor Fastify numa máquina sua, acessível só pela sua rede Tailscale. Dados num SQLite cifrado (SQLCipher). Importa fatura de cartão Itaú (Excel) e extratos OFX; separa titular, dependente e terceiros; regras, categorias, faturas futuras e backup cifrado.
+Controle financeiro pessoal, hospedado por você. O celular é a tela principal: uma UI React (PWA) servida por um servidor Fastify numa máquina sua, acessível só pela sua rede Tailscale. Dados num SQLite cifrado (SQLCipher).
 
-> Em desenvolvimento. A Fase 1 (núcleo) está pronta; o app Android está em andamento (a leitura de notificações de compra chegou e ainda está sendo ajustada com notificações reais). Não há integração direta com bancos: os dados entram por arquivos exportados do banco. Use por sua conta e risco e mantenha backups.
+- **Entra sozinho:** o app Android lê as notificações de compra do cartão e de Pix dos apps que você escolher. O app do computador (Windows) tem um robô que busca no Itaú a fatura, o extrato e a posição dos investimentos, e atualiza lançamentos e saldos.
+- **Entra por arquivo:** fatura do cartão Itaú (Excel) e extratos OFX de qualquer banco, pelo app ou pelo "Abrir com" do Android.
+- **Categoria:** regras, histórico e, se você ligar, IA que sugere a categoria e aprende com o que você decidiu.
+- **De quem é:** separa titular, dependente e terceiros, e o acerto com terceiros mostra quem te deve.
+- **Planejamento:** metas por ciclo de fatura, previsão dos próximos meses (parcelas, recorrências e média dos gastos), faturas futuras e alertas no sino.
+- **Segurança:** backup cifrado (com cópia opcional no Google Drive) e auditoria de cada alteração.
+
+> Em desenvolvimento e em uso diário pelo autor. A leitura de notificações ainda ganha ajustes com notificações reais de cada banco. Não há integração com bancos por API (Open Finance): o robô usa o internet banking com o seu acesso, que fica só no seu computador, e para quando o banco pede confirmação (2FA). Use por sua conta e risco e mantenha backups.
 
 - O que faz, princípios, segurança e fases: [docs/VISAO-GERAL.md](docs/VISAO-GERAL.md)
 - Marca e design: [docs/DESIGN.md](docs/DESIGN.md)
@@ -10,14 +17,18 @@ Finanças pessoais auto-hospedadas, com o celular como interface principal: uma 
 
 ## Estrutura
 
-| Pasta             | Conteúdo                                                                         |
-| ----------------- | -------------------------------------------------------------------------------- |
-| `packages/core`   | Domínio puro: dinheiro em centavos, ULID                                         |
-| `packages/db`     | Schema Drizzle, migrations, SQLCipher, triggers de auditoria, seed de categorias |
-| `packages/shared` | Contratos zod entre API e UI                                                     |
-| `packages/api`    | Fastify: senha/desbloqueio, sessões, rotas                                       |
-| `apps/server`     | Ponto de entrada (lê variáveis de ambiente, escuta em 127.0.0.1)                 |
-| `apps/web`        | Vite + React + Tailwind v4, PWA                                                  |
+| Pasta                 | Conteúdo                                                                         |
+| --------------------- | -------------------------------------------------------------------------------- |
+| `packages/core`       | Domínio puro: dinheiro em centavos, ULID                                         |
+| `packages/db`         | Schema Drizzle, migrations, SQLCipher, triggers de auditoria, seed de categorias |
+| `packages/shared`     | Contratos zod entre API e UI                                                     |
+| `packages/importers`  | Leitura de fatura Itaú (Excel), OFX e notificações capturadas                    |
+| `packages/automation` | Robô do internet banking (Playwright), usado pelo app do computador              |
+| `packages/api`        | Fastify: senha/desbloqueio, sessões, rotas, IA, metas, conector do Claude        |
+| `apps/server`         | Ponto de entrada (lê variáveis de ambiente, escuta em 127.0.0.1)                 |
+| `apps/web`            | Vite + React + Tailwind v4, PWA                                                  |
+| `apps/android`        | Kotlin: interface do servidor, biometria, captura de notificações                |
+| `apps/desktop`        | Electron para Windows: robô das faturas, extrato e investimentos                 |
 
 ## Desenvolvimento
 
@@ -62,3 +73,13 @@ scripts/build-android.sh   # gera a chave de assinatura na primeira vez (fora do
 ```
 
 O APK é instalado fora da Google Play (sideload). No Android 13+, liberar o acesso a notificações exige "Permitir configurações restritas" nas informações do app.
+
+Para a Google Play (teste interno), `scripts/build-android-play.sh` gera o AAB; o passo a passo está em [docs/PLAY.md](docs/PLAY.md).
+
+## App do computador (Windows)
+
+```sh
+PED_SERVER_URL=https://grana.exemplo.com:8443 scripts/build-desktop.sh   # zip portátil e instalador ped-grana-setup.exe
+```
+
+O acesso ao Itaú é guardado só no computador, cifrado pelo Windows (DPAPI), e nunca vai para o servidor. O robô não faz pagamento nem transferência.

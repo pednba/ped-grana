@@ -278,6 +278,21 @@ describe('importação do extrato OFX', () => {
     expect(c3.body.account).toMatchObject({ id: accountId, needsChoice: false });
   });
 
+  it('lançamento do mesmo dia do extrato anterior, feito depois dele, entra na conferência do saldo', async () => {
+    // O extrato anterior (OFX2) tem saldo de 15/03; um Pix da tarde do mesmo dia só aparece no extrato seguinte.
+    const OFX3 = ofx(
+      '20260305',
+      '20260316',
+      '2930.50',
+      trn('20260312', '-50.00', 'F4', 'PIX TRANSF FULANO 12/03') +
+        trn('20260315', '-7.00', 'F5', 'PIX QRS CICRANO TESTE 15/03'),
+    );
+    const r = await upload('/api/imports', OFX3);
+    expect(r.status).toBe(201);
+    expect(r.body.counts).toMatchObject({ new: 1, known: 1 });
+    expect(r.body.balance).toMatchObject({ status: 'ok', previousCents: 293750, expectedCents: 293050 });
+  });
+
   it('FITID conhecido com conteúdo diferente vai para revisão, sem sobrescrever', async () => {
     const changed = ofx(
       '20260305',
@@ -307,6 +322,7 @@ describe('desfazer', () => {
     const ofxs = h.filter((b) => b.parser === 'ofx');
     expect(ofxs.map((b) => [b.target, b.undoable])).toEqual([
       ['Conta corrente', true],
+      ['Conta corrente', false],
       ['Conta corrente', false],
       ['Conta corrente', false],
     ]);

@@ -24,7 +24,7 @@ export interface CaptureParse {
 }
 
 export const NOTIFICATION_PARSER = 'generic';
-export const NOTIFICATION_PARSER_VERSION = 3;
+export const NOTIFICATION_PARSER_VERSION = 4;
 
 export const SAMSUNG_WALLET = 'com.samsung.android.spay';
 
@@ -47,6 +47,10 @@ const CARD = /(?:final|terminad[oa] em|cartao)\s*(?:n[ºo°.]?\s*)?[*•.x\s]*(\
 /** "em PADARIA X", "no MERCADO Y", "na LOJA Z": até o próximo marcador. */
 const MERCHANT =
   /\b(?:em|no|na|com)\s+(?!r\$|\d|o cart|seu cart|cartao|credito|debito|valor)([^\n,;]{2,60}?)(?=\s+(?:no valor|de r\$|r\$|em \d|as \d|a \d|hoje|ontem|com (?:o|seu) cart|cartao|foi|esta|aprovad)|[,;.\n]|$)/i;
+
+/** "no cartão Uniclass", "no seu cartão Itau": o nome do cartão no texto do app do banco (sem final). */
+const CARD_NAME =
+  /\bno\s+(?:seu\s+)?cart[aã]o\s+(?!final\b|terminad|de\s|d[eé]bito|cr[eé]dito|\d)([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9 ]{1,40}?)(?=\s+(?:final|terminad|r\$|\d)|[,;.\n]|$)/i;
 
 const clean = (s: string) => s.replace(/\s+/g, ' ').trim();
 
@@ -120,6 +124,11 @@ export function parseNotification(n: NotificationInput): CaptureParse {
 
   // O estabelecimento é procurado no texto original (mantém maiúsculas), na mesma posição do texto sem acento.
   const m = MERCHANT.exec(nfc);
-  base.merchant = m ? clean(m[1]!) : null;
-  return { ...base, status: 'purchase' };
+  // "no dia 15/12 às 17:20 no cartão X" não é estabelecimento (o "às" com acento escapa do marcador acima).
+  const merchant = m ? clean(m[1]!) : null;
+  base.merchant = merchant && !/^dia\s+\d/i.test(merchant) ? merchant : null;
+  // "no seu cartão Itau" é só o banco, não o nome de um cartão: segue para o cartão padrão do app.
+  const name = base.cardLast4 ? undefined : CARD_NAME.exec(nfc)?.[1];
+  const label = name && !/^(?:ita[uú]|nubank|nu)$/i.test(clean(name)) ? name : null;
+  return { ...base, status: 'purchase', cardLabel: label ? clean(label).slice(0, 120) : null };
 }

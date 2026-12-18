@@ -59,7 +59,8 @@ export const AI_ACTOR = 'ai';
 /** Estabelecimentos por lote. */
 const MAX_GROUPS = 1000;
 /** Intervalo mínimo entre dois lotes automáticos. */
-const SUBMIT_EVERY_MS = 20 * 3600_000;
+/** Intervalo mínimo entre dois lotes: lançamento novo vai para a IA em minutos, sem um lote por captura. */
+const SUBMIT_EVERY_MS = 30 * 60_000;
 /** Tratamentos que não são gasto do dia a dia: ficam fora da categorização. */
 // Terceiro: o gasto não é seu (cartão de outra pessoa), não pede categoria à IA.
 const SKIP_TREATMENTS = new Set<Treatment>(['transfer', 'excluded', 'investment', 'income', 'third_party']);
@@ -501,21 +502,11 @@ function friendlyError(e: unknown): string {
 const month = () => new Date().toISOString().slice(0, 7);
 const round = (usd: number) => Math.round(usd * 10_000) / 10_000;
 
-/** Hora local de Brasília, para mandar o lote automático de madrugada. */
-const brHour = () =>
-  Number(
-    new Intl.DateTimeFormat('en-US', {
-      hour: 'numeric',
-      hour12: false,
-      timeZone: 'America/Sao_Paulo',
-    }).format(new Date()),
-  ) % 24;
-
 // ---------------------------------------------------------------------------------------------------------
 // Serviço
 
 export interface AiService {
-  /** Chamado de hora em hora: busca o lote pendente ou, de madrugada, manda um novo. */
+  /** Chamado a cada 10 min: busca o lote pendente ou, havendo lançamento sem categoria, manda um novo. */
   tick(): Promise<void>;
 }
 
@@ -806,7 +797,12 @@ export function registerAi(
       if (s.pending) await collect(key);
       else {
         const due = !s.lastSubmitAt || Date.now() - Date.parse(s.lastSubmitAt) >= SUBMIT_EVERY_MS;
-        if (force || (due && brHour() < 6)) await submit(key);
+        if (force) await submit(key);
+        else if (due) {
+          // Sem candidato não há o que mandar nem o que gravar (não apaga o "último lote" da tela).
+          applyHistory(db());
+          if (candidateGroups(db()).size) await submit(key);
+        }
       }
     } catch (e) {
       const msg = friendlyError(e);

@@ -240,6 +240,75 @@ describe('Pix e carteira viram lançamento na hora', () => {
     expect(items.find((t) => t.amountCents === 5200)!.reconciliationStatus).toBe('matched');
   });
 
+  it('dois Pix iguais capturados: o extrato com as duas linhas iguais funde um a um, sem duplicar', async () => {
+    const two = new TextEncoder().encode(
+      `OFXHEADER:100\r\nDATA:OFXSGML\r\nVERSION:102\r\nCHARSET:1252\r\n\r\n<OFX>\r\n<BANKMSGSRSV1><STMTTRNRS><STMTRS>\r\n<CURDEF>BRL\r\n<BANKACCTFROM>\r\n<BANKID>0341\r\n<BRANCHID>0001\r\n<ACCTID>99999\r\n<ACCTTYPE>CHECKING\r\n</BANKACCTFROM>\r\n<BANKTRANLIST>\r\n<DTSTART>20260404000000[-03:EST]\r\n<DTEND>20260404000000[-03:EST]\r\n` +
+        trn('20260404', '-5.00', 'Q1', 'PIX QRS BELTRANO 04/04') +
+        trn('20260404', '-5.00', 'Q2', 'PIX QRS BELTRANO 04/04') +
+        `</BANKTRANLIST>\r\n<LEDGERBAL>\r\n<BALAMT>0\r\n<DTASOF>20260404000000[-03:EST]\r\n</LEDGERBAL>\r\n</STMTRS></STMTTRNRS></BANKMSGSRSV1></OFX>`,
+    );
+    const res = await app.inject({
+      method: 'POST',
+      url: `/api/imports?accountId=${itauId}`,
+      payload: Buffer.from(two),
+      headers: {
+        [CSRF_HEADER]: '1',
+        cookie,
+        'content-type': 'application/octet-stream',
+        [FILE_NAME_HEADER]: encodeURIComponent('dois.ofx'),
+      },
+    });
+    expect(res.statusCode).toBe(201);
+    const r = res.json() as ImportSummary;
+    expect(r.counts).toMatchObject({ lines: 2, new: 0, known: 2 });
+    const fives = (await txs()).filter((t) => t.amountCents === 500);
+    expect(fives).toHaveLength(2);
+    expect(fives.every((t) => t.reconciliationStatus === 'matched')).toBe(true);
+  });
+
+  it('aviso do app do banco com o nome do cartão: vai para o plástico adicional dele, como terceiro', async () => {
+    const holder = (await call('GET', '/api/people')).body.find((p: { role: string }) => p.role === 'holder');
+    const mae = (await call('POST', '/api/people', { name: 'Rosângela Teste', role: 'third_party' })).body.id;
+    const uni = (
+      await call('POST', '/api/cards', {
+        institutionName: 'Itaú',
+        name: 'Uniclass Teste Black',
+        last4Main: '5544',
+        dueDay: 5,
+        closingDaysBeforeDue: 7,
+        holderPersonId: holder.id,
+      })
+    ).body.id;
+    const add = (kind: string, last4: string) =>
+      call('POST', `/api/cards/${uni}/plastics`, { last4, kind, personId: mae });
+    const post = (hhmm: string, value: string) =>
+      send([
+        {
+          id: id(),
+          packageName: 'com.itau',
+          postedAt: `2026-04-09T${hhmm}:00-03:00`,
+          title: 'Sua compra foi aprovada',
+          text: `Compra aprovada de R$ ${value} no dia 09/04 às ${hhmm} no cartão Uniclass Teste`,
+        },
+      ]);
+    // Sem plástico adicional cadastrado: segue com o titular.
+    await post('10:00', '11,11');
+    expect((await txs()).find((t) => t.amountCents === 1111)).toMatchObject({
+      cardId: uni,
+      treatment: 'personal',
+    });
+    // Com o adicional da mãe: compra dela, como terceiro.
+    expect((await add('additional', '9911')).status).toBe(201);
+    await post('11:00', '22,22');
+    const all = (await call('GET', '/api/transactions?from=2026-01-01&to=2026-12-31&others=1'))
+      .body as TxPage;
+    expect(all.items.find((t) => t.amountCents === 2222)).toMatchObject({
+      cardId: uni,
+      treatment: 'third_party',
+      personId: mae,
+    });
+  });
+
   it('compra do app do banco sem cartão no aviso: espera a escolha do cartão do app; escolher lança', async () => {
     const holder = (await call('GET', '/api/people')).body.find((p: { role: string }) => p.role === 'holder');
     const second = (

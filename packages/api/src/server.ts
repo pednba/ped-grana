@@ -457,9 +457,9 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   const timer = setInterval(autoBackup, 3600_000);
   timer.unref();
 
-  // Categorização por IA (opcional): busca o lote pendente e, de madrugada, manda o próximo.
+  // Categorização por IA (opcional): busca o lote pendente e manda o próximo quando há lançamento sem categoria.
   const ai = registerAi(app, () => db, requireAuth, opts.aiClient, opts.aiAsk);
-  const aiTimer = setInterval(() => void ai.tick(), 3600_000);
+  const aiTimer = setInterval(() => void ai.tick(), 600_000);
   aiTimer.unref();
 
   const auth = { preHandler: requireAuth };

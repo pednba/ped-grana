@@ -5,6 +5,40 @@ import { parseNotification } from './notification';
 const n = (title: string, text: string, packageName = 'com.exemplo.banco') => ({ packageName, title, text });
 
 describe('notificações capturadas', () => {
+  it('app do Itaú: lê o nome do cartão e não toma a data por estabelecimento', () => {
+    expect(
+      parseNotification(
+        n(
+          'Compra aprovada',
+          'Compra de R$ 69,98 aprovada no dia 15/12 às 17:20 no cartão Uniclass',
+          'com.itau',
+        ),
+      ),
+    ).toMatchObject({
+      status: 'purchase',
+      amountCents: 6998,
+      merchant: null,
+      cardLabel: 'Uniclass',
+      institution: 'itau',
+    });
+    // Formato real com loja: "seu cartão Itau" é só o banco, não um nome de cartão.
+    expect(
+      parseNotification(
+        n(
+          'Sua compra foi aprovada',
+          'Olá! Compra aprovada de R$ 51,00 em VALDECI TOL no dia 08/04 às 09:48 no seu cartão Itau. Boas compras.',
+          'com.itau',
+        ),
+      ),
+    ).toMatchObject({ cardLabel: null, amountCents: 5100 });
+    // Com estabelecimento e final do cartão, nada muda.
+    expect(
+      parseNotification(
+        n('Compra aprovada', 'Compra de R$ 51,00 aprovada em VALDECI TOL, cartão final 7930.', 'com.itau'),
+      ),
+    ).toMatchObject({ merchant: 'VALDECI TOL', cardLast4: '7930', cardLabel: null });
+  });
+
   it('compra aprovada com valor, cartão e estabelecimento', () => {
     expect(
       parseNotification(
