@@ -37,6 +37,8 @@ data class CaptureItem(
     val text: String,
     val bigText: String?,
     val subText: String?,
+    /** Horário original da notificação (`Notification.when`): não muda quando o app a republica. */
+    val `when`: Long? = null,
 ) {
     fun toJson(): JSONObject = JSONObject()
         .put("id", id)
@@ -47,6 +49,7 @@ data class CaptureItem(
         .apply {
             bigText?.let { put("bigText", it) }
             subText?.let { put("subText", it) }
+            `when`?.let { put("when", it) }
         }
 
     companion object {
@@ -65,6 +68,7 @@ data class CaptureItem(
             text: CharSequence?,
             bigText: CharSequence?,
             subText: CharSequence?,
+            `when`: Long? = null,
             id: String = Ulid.next(postedAt),
         ): CaptureItem? {
             if (!validPackage(packageName)) return null
@@ -73,7 +77,7 @@ data class CaptureItem(
             val big = bigText?.toString()?.trim()?.take(4000)?.takeIf { it.isNotEmpty() && it != x }
             val sub = subText?.toString()?.trim()?.take(500)?.takeIf { it.isNotEmpty() }
             if (t.isEmpty() && x.isEmpty() && big == null) return null
-            return CaptureItem(id, packageName, postedAt, t, x, big, sub)
+            return CaptureItem(id, packageName, postedAt, t, x, big, sub, `when`?.takeIf { it > 0 })
         }
 
         fun fromJson(o: JSONObject) = CaptureItem(
@@ -84,6 +88,7 @@ data class CaptureItem(
             text = o.optString("text"),
             bigText = if (o.has("bigText")) o.getString("bigText") else null,
             subText = if (o.has("subText")) o.getString("subText") else null,
+            `when` = if (o.has("when")) o.getLong("when") else null,
         )
     }
 }

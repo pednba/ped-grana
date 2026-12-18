@@ -4,8 +4,10 @@ import android.content.Context
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
+import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
@@ -18,7 +20,8 @@ import java.util.concurrent.TimeUnit
 /**
  * Esvazia a fila em `POST /api/captures`, em lotes de até 100. Só apaga o que o servidor confirmou (ack).
  * Servidor trancado (503) ou fora do ar: tenta de novo mais tarde (o WorkManager espera rede e aumenta o
- * intervalo). Token recusado (401): o aparelho foi revogado; para até parear de novo.
+ * intervalo, que chega a horas; por isso há também uma tentativa periódica a cada 15 min). Token recusado
+ * (401): o aparelho foi revogado; para até parear de novo.
  */
 class CaptureSender(context: Context, params: WorkerParameters) : Worker(context, params) {
     override fun doWork(): Result {
@@ -96,11 +99,13 @@ class CaptureSender(context: Context, params: WorkerParameters) : Worker(context
 
     companion object {
         private const val WORK = "ped-captures"
+        private const val WORK_PERIODIC = "ped-captures-periodic"
         private const val BATCH = 100
         private const val MAX_BATCHES = 20
 
         /** `now`: cancela a espera de uma tentativa anterior (o intervalo dobra a cada falha) e tenta já. */
         fun schedule(context: Context, now: Boolean = false) {
+            ensurePeriodic(context)
             val req = OneTimeWorkRequestBuilder<CaptureSender>()
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
@@ -110,6 +115,18 @@ class CaptureSender(context: Context, params: WorkerParameters) : Worker(context
                 if (now) ExistingWorkPolicy.REPLACE else ExistingWorkPolicy.APPEND_OR_REPLACE,
                 req,
             )
+        }
+
+        /**
+         * Rede de segurança: a cada 15 min (o mínimo do Android) esvazia a fila, se houver algo. O intervalo da
+         * tentativa normal dobra a cada 503 (servidor trancado) e chega a horas; este não. Já agendado, não muda.
+         */
+        private fun ensurePeriodic(context: Context) {
+            val req = PeriodicWorkRequestBuilder<CaptureSender>(15, TimeUnit.MINUTES)
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .build()
+            WorkManager.getInstance(context)
+                .enqueueUniquePeriodicWork(WORK_PERIODIC, ExistingPeriodicWorkPolicy.KEEP, req)
         }
     }
 }

@@ -66,6 +66,8 @@ export const captureItem = z.object({
   text: z.string().max(4000).default(''),
   bigText: z.string().max(4000).optional(),
   subText: z.string().max(500).optional(),
+  /** Horário original da notificação (ms, `Notification.when`): não muda quando o app a republica. */
+  when: z.number().int().positive().optional(),
 });
 export type CaptureItem = z.infer<typeof captureItem>;
 

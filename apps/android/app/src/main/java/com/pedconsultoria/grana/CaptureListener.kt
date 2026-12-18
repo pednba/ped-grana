@@ -44,6 +44,7 @@ class CaptureListener : NotificationListenerService() {
             text = e.getCharSequence(Notification.EXTRA_TEXT),
             bigText = e.getCharSequence(Notification.EXTRA_BIG_TEXT),
             subText = e.getCharSequence(Notification.EXTRA_SUB_TEXT),
+            `when` = n.`when`,
         ) ?: return
         if (runCatching { queue.add(item) }.getOrDefault(false)) CaptureSender.schedule(this)
     }

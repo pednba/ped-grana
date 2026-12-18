@@ -48,6 +48,7 @@ interface Payload {
   text: string;
   bigText?: string;
   subText?: string;
+  when?: number;
 }
 
 /** Mesma notificação (reenviada pelo sistema ou por outro ID) ⇒ mesma impressão digital. */
@@ -198,7 +199,33 @@ export function registerDevices(
           acked.push(c.id);
           continue;
         }
-        const payload: Payload = { title: c.title, text: c.text, bigText: c.bigText, subText: c.subText };
+        const payload: Payload = {
+          title: c.title,
+          text: c.text,
+          bigText: c.bigText,
+          subText: c.subText,
+          when: c.when,
+        };
+        // Mesmo aparelho, app, texto e horário original da notificação: é a mesma notificação republicada pelo
+        // app (minutos ou horas depois). Um SMS novo, mesmo com texto igual, tem outro horário original.
+        if (
+          c.when &&
+          tx
+            .select({ id: captures.id })
+            .from(captures)
+            .innerJoin(rawRecords, eq(rawRecords.id, captures.rawRecordId))
+            .where(
+              and(
+                eq(captures.deviceId, ctx.dev.id),
+                eq(captures.packageName, c.packageName),
+                eq(rawRecords.payloadEncrypted, JSON.stringify(payload)),
+              ),
+            )
+            .get()
+        ) {
+          acked.push(c.id);
+          continue;
+        }
         // Mesmo app, mesmo texto, até 60 s de diferença: o app do banco republicou o aviso (ou outro celular o
         // recebeu também). Contar de novo duplicaria o lançamento e descontaria o saldo duas vezes.
         const at = new Date(c.postedAt).getTime();

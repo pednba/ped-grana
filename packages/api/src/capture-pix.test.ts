@@ -32,12 +32,12 @@ async function call(method: 'GET' | 'POST' | 'PUT', url: string, payload?: objec
   const res = await app.inject({ method, url, payload, headers: { [CSRF_HEADER]: '1', cookie } });
   return { status: res.statusCode, body: res.json() };
 }
-async function send(items: Partial<CaptureItem>[]) {
+async function send(items: Partial<CaptureItem>[], from: DeviceCreated = dev) {
   const res = await app.inject({
     method: 'POST',
     url: '/api/captures',
     payload: { items },
-    headers: { [CSRF_HEADER]: '1', authorization: `Bearer ${dev.token}` },
+    headers: { [CSRF_HEADER]: '1', authorization: `Bearer ${from.token}` },
   });
   expect(res.statusCode).toBe(200);
 }
@@ -166,6 +166,30 @@ describe('Pix e carteira viram lançamento na hora', () => {
       sms('2026-04-05T10:00:20-03:00', text),
     ]);
     expect((await txs()).filter((t) => t.amountCents === 700)).toHaveLength(1);
+  });
+
+  it('o mesmo Pix avisado pelo app do banco nos dois celulares é um lançamento só; outro igual do mesmo celular, não', async () => {
+    const other = (await call('POST', '/api/devices', { name: 'Outro celular' })).body as DeviceCreated;
+    const text = 'Itau: Pix enviado no valor de R$ 8,00 para DULANO TESTE, CPF XXX.000.000-XX.';
+    await send([sms('2026-04-06T10:00:00-03:00', text)]);
+    await send([sms('2026-04-06T10:03:00-03:00', text)], other);
+    expect((await txs()).filter((t) => t.amountCents === 800)).toHaveLength(1);
+    // Um segundo Pix igual, de verdade, avisado de novo pelo primeiro celular: é outro gasto.
+    await send([sms('2026-04-06T10:10:00-03:00', text)]);
+    expect((await txs()).filter((t) => t.amountCents === 800)).toHaveLength(2);
+  });
+
+  it('a notificação republicada horas depois (mesmo horário original) não duplica; outro SMS igual, sim', async () => {
+    const text = 'Itau: Pix enviado no valor de R$ 9,00 para BELTRANO TESTE, CPF XXX.000.000-XX.';
+    const w1 = Date.parse('2026-04-07T13:28:00-03:00');
+    const w2 = Date.parse('2026-04-07T13:30:00-03:00');
+    await send([{ ...sms('2026-04-07T13:28:01-03:00', text), when: w1 }]);
+    await send([{ ...sms('2026-04-07T13:49:00-03:00', text), when: w1 }]);
+    await send([{ ...sms('2026-04-07T15:43:00-03:00', text), when: w1 }]);
+    expect((await txs()).filter((t) => t.amountCents === 900)).toHaveLength(1);
+    // O segundo SMS de verdade, com texto igual e horário original próprio, é outro gasto.
+    await send([{ ...sms('2026-04-07T13:30:01-03:00', text), when: w2 }]);
+    expect((await txs()).filter((t) => t.amountCents === 900)).toHaveLength(2);
   });
 
   it('Pix recebido entra como receita e vai para a Revisão', async () => {

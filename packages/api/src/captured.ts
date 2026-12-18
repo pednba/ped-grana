@@ -190,15 +190,16 @@ function cardOf(tx: Db, last4: string) {
 }
 
 /**
- * O mesmo gasto avisado por dois apps (Samsung Wallet e SMS do banco): lançamento já criado por outra
- * captura do mesmo tipo e valor, de outro app, até [CAPTURE_TWIN_MINUTES] de diferença, e que ainda não tem
- * captura deste app. Só quando há um único candidato.
+ * O mesmo gasto avisado por dois apps (Samsung Wallet e SMS do banco) ou por dois aparelhos (o app do banco
+ * nos dois celulares): lançamento já criado por outra captura do mesmo tipo e valor, de outro app ou de
+ * outro aparelho, até [CAPTURE_TWIN_MINUTES] de diferença, e que ainda não tem captura desta mesma origem
+ * (app e aparelho). Só quando há um único candidato.
  */
 function twinOf(tx: Db, c: Capture, direction: 'debit' | 'credit'): string | null {
   const at = new Date(c.postedAt).getTime();
   const w = CAPTURE_TWIN_MINUTES * 60_000;
   const rows = tx
-    .select({ tid: captures.transactionId, pkg: captures.packageName })
+    .select({ tid: captures.transactionId, pkg: captures.packageName, dev: captures.deviceId })
     .from(captures)
     .innerJoin(transactions, eq(transactions.id, captures.transactionId))
     .where(
@@ -214,15 +215,17 @@ function twinOf(tx: Db, c: Capture, direction: 'debit' | 'credit'): string | nul
     )
     .all();
   const byTx = new Map<string, Set<string>>();
-  for (const r of rows) byTx.set(r.tid!, (byTx.get(r.tid!) ?? new Set()).add(r.pkg));
+  const origin = (pkg: string, dev: string) => `${pkg}|${dev}`;
+  for (const r of rows) byTx.set(r.tid!, (byTx.get(r.tid!) ?? new Set()).add(origin(r.pkg, r.dev)));
   // Todos os avisos de um lançamento contam: se algum já é deste app, é outro gasto igual.
   for (const r of tx
-    .select({ tid: captures.transactionId, pkg: captures.packageName })
+    .select({ tid: captures.transactionId, pkg: captures.packageName, dev: captures.deviceId })
     .from(captures)
     .where(inArray(captures.transactionId, [...byTx.keys(), '']))
     .all())
-    byTx.get(r.tid!)?.add(r.pkg);
-  const ids = [...byTx].filter(([, pkgs]) => !pkgs.has(c.packageName)).map(([id]) => id);
+    byTx.get(r.tid!)?.add(origin(r.pkg, r.dev));
+  const mine = origin(c.packageName, c.deviceId);
+  const ids = [...byTx].filter(([, origins]) => !origins.has(mine)).map(([id]) => id);
   return ids.length === 1 ? ids[0]! : null;
 }
 
