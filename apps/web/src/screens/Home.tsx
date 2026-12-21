@@ -28,6 +28,7 @@ import { balanceSourceHint } from './AccountStatement';
 import { CaptureQueueAlert } from './Devices';
 import { useGoals } from './Goals';
 import { InstallmentsSheet } from './Installments';
+import { InvestmentsSheet, investmentYieldLine, useInvestmentYield } from './Investments';
 import type { TxFilters } from './tx-common';
 
 const pct = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0);
@@ -347,6 +348,9 @@ function Kpis({
   incomeGoal?: GoalItem;
 }) {
   const [open, setOpen] = useState(false);
+  const [investments, setInvestments] = useState(false);
+  const yieldData = useInvestmentYield().data;
+  const yieldLine = investmentYieldLine(yieldData);
   const main = d.balances.filter((b) => b.counted && !b.investment);
   const invest = d.balances.filter((b) => b.counted && b.investment);
   // "Exibir no Início" desmarcado: aparece só aqui, sem entrar em nenhuma soma.
@@ -422,6 +426,26 @@ function Kpis({
           </span>
         </button>
       </div>
+      {yieldLine && (
+        <button
+          onClick={() => setInvestments(true)}
+          className="flex min-h-11 items-center justify-between gap-2 rounded-2xl border border-line bg-panel px-3 text-left text-xs"
+        >
+          <span className="text-muted">{t('Investimentos rendem')}</span>
+          <span className="flex items-center gap-1">
+            <span
+              className={cn(
+                'num font-semibold',
+                (yieldData?.month?.yieldCents ?? 0) < 0 ? 'text-desp' : 'text-rec',
+              )}
+            >
+              {yieldLine}
+            </span>
+            <ChevronRight size={14} className="text-muted" />
+          </span>
+        </button>
+      )}
+      {investments && <InvestmentsSheet onClose={() => setInvestments(false)} />}
       {open && (
         <Card className="gap-0 py-1.5">
           {shown.map(row)}

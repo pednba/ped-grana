@@ -50,3 +50,4 @@ export * from './recurrences';
 export * from './reports';
 export * from './goals';
 export * from './timeline';
+export * from './investment-yield';

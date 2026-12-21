@@ -13,6 +13,7 @@ import {
   ShieldCheck,
   Smartphone,
   Tags,
+  TrendingUp,
   TabletSmartphone,
   Users,
   WandSparkles,
@@ -36,6 +37,7 @@ import {
 import { androidAppVersion, androidFromStore } from '@ped/shared';
 import { BackupSheet } from './Backup';
 import { ConnectorSheet } from './Connector';
+import { InvestmentsSheet, investmentYieldLine, useInvestmentYield } from './Investments';
 import { LoginProtectionSheet } from './LoginProtection';
 import { CategoriesSection, PeopleSection, TagsSection } from './Registry';
 import { recurrencesHint, RecurrencesSheet, useRecurrences } from './Recurrences';
@@ -74,6 +76,8 @@ export function More({
   const [devOpen, setDevOpen] = useState(false);
   const [apkOpen, setApkOpen] = useState(false);
   const [recOpen, setRecOpen] = useState(false);
+  const [invOpen, setInvOpen] = useState(false);
+  const invHint = investmentYieldLine(useInvestmentYield().data) ?? t('rendimento por aplicação e evolução');
   const [registry, setRegistry] = useState(false);
   const recHint = recurrencesHint(useRecurrences().data);
   const apkHint = androidApkHint(useAndroidApk().data, androidAppVersion(navigator.userAgent));
@@ -126,6 +130,12 @@ export function More({
           label={t('Recorrentes')}
           hint={recHint}
           onClick={() => setRecOpen(true)}
+        />
+        <MenuRow
+          icon={<TrendingUp size={18} />}
+          label={t('Investimentos')}
+          hint={invHint}
+          onClick={() => setInvOpen(true)}
         />
         <MenuRow
           icon={<Users size={18} />}
@@ -231,6 +241,7 @@ export function More({
       {devOpen && <DevicesSheet onClose={() => setDevOpen(false)} />}
       {apkOpen && <AndroidAppSheet onClose={() => setApkOpen(false)} />}
       {recOpen && <RecurrencesSheet onClose={() => setRecOpen(false)} />}
+      {invOpen && <InvestmentsSheet onClose={() => setInvOpen(false)} />}
       {registry && (
         <Sheet title={t('Pessoas, categorias e tags')} onClose={() => setRegistry(false)}>
           <div className="flex flex-col gap-3">

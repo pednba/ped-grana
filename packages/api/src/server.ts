@@ -66,6 +66,7 @@ import { registerTransfers } from './transfers';
 import { registerDashboard } from './dashboard';
 import { registerRecurrences, syncRecurrences } from './recurrences';
 import { registerGoals } from './goals';
+import { registerInvestmentYield } from './investment-yield';
 import { registerReports } from './reports';
 import { registerNotifications } from './notifications';
 import { attachmentsDirOf, registerAttachments } from './attachments';
@@ -360,6 +361,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     app.addHook('onClose', async () => mcpPublic.close());
   }
   registerReports(app, () => db!, requireAuth);
+  registerInvestmentYield(app, () => db!, requireAuth);
   registerRuleSuggestions(app, () => db!, requireAuth);
   registerAttachments(app, () => db!, requireAuth, opts.dataDir);
   registerDevices(app, () => db, requireAuth, deviceKeys);
