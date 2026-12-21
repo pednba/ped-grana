@@ -13,7 +13,7 @@
 import { addDays, today, ulid } from '@ped/core';
 import { schema, withActor, type Db } from '@ped/db';
 import type { CaptureLinks } from '@ped/shared';
-import { and, eq, gte, inArray, isNull, lte, ne, or, sql } from 'drizzle-orm';
+import { and, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { applyHistory } from './categorize';
 import { bankAmountSql, syncSplitParts } from './splits';
 import { merchantIdFor, NOW } from './imports/common';
@@ -229,6 +229,54 @@ function twinOf(tx: Db, c: Capture, direction: 'debit' | 'credit'): string | nul
   return ids.length === 1 ? ids[0]! : null;
 }
 
+/**
+ * Compra de cartão que já veio da fatura e ainda não tem aviso ligado: mesmo cartão, valor e data (até
+ * [CAPTURE_MATCH_DAYS] dias). É o caminho inverso de [capturedCandidates]: o aviso chegou depois da fatura
+ * (fila do celular, cofre trancado). Com mais de uma igual, fica a de data mais próxima (são
+ * intercambiáveis); a que já tem aviso não conta, para duas compras iguais não virarem uma.
+ */
+function billedCandidate(
+  tx: Db,
+  line: { cardId: string; amountCents: number; purchaseDate: string },
+): string | null {
+  const rows = tx
+    .select({ id: transactions.id, date: transactions.purchaseDate })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.cardId, line.cardId),
+        eq(transactions.direction, 'debit'),
+        eq(bankAmountSql, line.amountCents),
+        isNull(transactions.splitParentId),
+        isNotNull(transactions.statementId),
+        isNull(transactions.deletedAt),
+        sql`NOT ${capturedSql}`,
+        gte(transactions.purchaseDate, addDays(line.purchaseDate, -CAPTURE_MATCH_DAYS)),
+        lte(transactions.purchaseDate, addDays(line.purchaseDate, CAPTURE_MATCH_DAYS)),
+      ),
+    )
+    .all();
+  const gap = (d: string | null) =>
+    Math.abs(Date.parse(d ?? line.purchaseDate) - Date.parse(line.purchaseDate));
+  rows.sort((x, y) => gap(x.date) - gap(y.date) || x.id.localeCompare(y.id));
+  return rows[0]?.id ?? null;
+}
+
+/** O aviso confirma a compra que a fatura já trouxe: vira origem que corrobora, sem mexer no lançamento. */
+function joinBilled(tx: Db, c: Capture, id: string): null {
+  tx.insert(transactionSources)
+    .values({
+      transactionId: id,
+      rawRecordId: c.rawRecordId,
+      role: 'corroborating',
+      matchedBy: 'capture',
+      score: 0.7,
+    })
+    .run();
+  linkCapture(tx, c.id, id);
+  return null;
+}
+
 /** Junta a captura ao lançamento gêmeo; o nome de quem recebeu entra se o lançamento não tinha. */
 function joinTwin(tx: Db, c: Capture, id: string): string {
   const t = tx
@@ -334,6 +382,15 @@ export function materializeCapture(tx: Db, c: Capture, links = readCaptureLinks(
   }
 
   const date = today('America/Sao_Paulo', new Date(c.postedAt));
+  // A fatura já trouxe esta compra (o robô leu antes de o aviso chegar): o aviso a confirma, não cria outra.
+  if (!pix && target.cardId) {
+    const billed = billedCandidate(tx, {
+      cardId: target.cardId,
+      amountCents: c.amountCents,
+      purchaseDate: date,
+    });
+    if (billed) return joinBilled(tx, c, billed);
+  }
   const id = ulid();
   const description =
     c.merchant ??

@@ -203,3 +203,51 @@ describe('compra capturada no celular (2.3 e 2.4)', () => {
     expect(reviews.items.some((i) => i.reason === 'possible_duplicate')).toBe(true);
   });
 });
+
+describe('aviso que chega depois da fatura (#20)', () => {
+  const FATURA_ABR = makeXlsx({
+    8: [null, 'Fatura Paga - Abril/2026'],
+    9: [null, 'Cartão', null, null, null, null, 'Valor', null, 'Vencimento'],
+    10: [null, 'Itau Uniclass Black - final 1234', null, null, null, null, 108, null, serial('2026-04-05')],
+    14: [
+      '',
+      'Data',
+      'Lançamento',
+      'Parcelamento',
+      'Valor',
+      '',
+      'Titularidade',
+      'Nome',
+      'Tipo do cartão',
+      'Número do cartão',
+    ],
+    15: line('2026-03-20', 'Show Rio De Janeirbra', 108),
+  });
+
+  it('a compra já veio da fatura: o aviso tardio a confirma; um segundo aviso igual é outro gasto', async () => {
+    expect((await upload(FATURA_ABR)).status).toBe(201);
+    expect((await txs()).filter((i) => i.amountCents === 10800)).toHaveLength(1);
+
+    await send([
+      capture(
+        '01JEZ0000000000000000000C1',
+        '2026-03-20T21:00:00-03:00',
+        'Compra de R$ 108,00 aprovada em SHOW, cartão final 1234.',
+      ),
+    ]);
+    let rows = (await txs()).filter((i) => i.amountCents === 10800);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ origin: 'import', statementId: expect.any(String) });
+
+    // Outro aviso igual: a compra da fatura já tem o seu, então este é outro gasto.
+    await send([
+      capture(
+        '01JEZ0000000000000000000C2',
+        '2026-03-20T22:00:00-03:00',
+        'Compra de R$ 108,00 aprovada em SHOW, cartão final 1234.',
+      ),
+    ]);
+    rows = (await txs()).filter((i) => i.amountCents === 10800);
+    expect(rows).toHaveLength(2);
+  });
+});
