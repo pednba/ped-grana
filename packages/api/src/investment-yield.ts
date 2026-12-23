@@ -26,14 +26,14 @@ import { itauInvestmentAccounts } from './investments';
 const { bankPositions, transactions: t, accounts } = schema;
 const SERIES_MONTHS = 12;
 
-interface Reading {
+export interface Reading {
   date: string;
   totalCents: number;
   byProduct: Map<string, { group: string; cents: number }>;
 }
 
 /** Última leitura de cada dia, da mais antiga para a mais nova. */
-function readings(db: Db, institution: string): Reading[] {
+export function readings(db: Db, institution: string): Reading[] {
   const rows = db
     .select()
     .from(bankPositions)
@@ -63,7 +63,7 @@ function startReading(all: Reading[], before: string): Reading {
 const dateExpr = sql<string>`coalesce(${t.postingDate}, ${t.purchaseDate}, ${t.competenceDate})`;
 
 /** Aportes menos resgates, por lançamento (data, valor com sinal). */
-function flows(db: Db): { date: string; cents: number }[] {
+export function flows(db: Db): { date: string; cents: number }[] {
   const inv = itauInvestmentAccounts(db);
   if (!inv.length) return [];
   const invIds = inv.map((a) => a.id);
@@ -106,7 +106,7 @@ function flows(db: Db): { date: string; cents: number }[] {
 }
 
 /** Fluxo com data em (from, to]. */
-const flowBetween = (f: { date: string; cents: number }[], from: string, to: string) =>
+export const flowBetween = (f: { date: string; cents: number }[], from: string, to: string) =>
   f.filter((x) => x.date > from && x.date <= to).reduce((s, x) => s + x.cents, 0);
 
 function period(

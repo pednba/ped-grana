@@ -16,6 +16,7 @@ import { brl } from '@/lib/format';
 import { getLang, t, tn, type Lang } from '@/lib/i18n';
 import { addMonths, currentMonth, monthShort } from '@/lib/months';
 import { usePeople } from '@/lib/queries';
+import { InvestmentsView } from './Investments';
 
 const SPANS = ['1', '3', '6', '12'] as const;
 type Span = (typeof SPANS)[number];
@@ -30,7 +31,26 @@ const catName = (n: string | null) => n ?? t('Sem categoria');
 const treatmentName = (k: string) =>
   k === 'others' ? t('Terceiros e reembolsáveis') : (TREATMENT_LABELS[k] ?? k);
 
+/** Relatórios: despesas (padrão) ou investimentos, a mesma tela de Mais › Gestão › Investimentos. */
 export function Reports() {
+  const [tab, setTab] = useState<'expenses' | 'investments'>('expenses');
+  return (
+    <div className="flex flex-col gap-3">
+      <Segmented
+        label={t('Relatório')}
+        value={tab}
+        options={[
+          ['expenses', t('Despesas')],
+          ['investments', t('Investimentos')],
+        ]}
+        onChange={setTab}
+      />
+      {tab === 'expenses' ? <ExpenseReports /> : <InvestmentsView />}
+    </div>
+  );
+}
+
+function ExpenseReports() {
   const [to, setTo] = useState(currentMonth());
   const [span, setSpan] = useState<Span>('6');
   const [personId, setPersonId] = useState('');

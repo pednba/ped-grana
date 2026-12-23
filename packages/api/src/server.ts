@@ -66,6 +66,7 @@ import { registerTransfers } from './transfers';
 import { registerDashboard } from './dashboard';
 import { registerRecurrences, syncRecurrences } from './recurrences';
 import { registerGoals } from './goals';
+import { registerInvestmentReturns } from './investment-returns';
 import { registerInvestmentYield } from './investment-yield';
 import { registerReports } from './reports';
 import { registerNotifications } from './notifications';
@@ -362,6 +363,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   }
   registerReports(app, () => db!, requireAuth);
   registerInvestmentYield(app, () => db!, requireAuth);
+  registerInvestmentReturns(app, () => db!, requireAuth);
   registerRuleSuggestions(app, () => db!, requireAuth);
   registerAttachments(app, () => db!, requireAuth, opts.dataDir);
   registerDevices(app, () => db, requireAuth, deviceKeys);

@@ -14,6 +14,7 @@ import { cn } from '@/lib/cn';
 import { brl } from '@/lib/format';
 import { t } from '@/lib/i18n';
 import { monthShort } from '@/lib/months';
+import { ReturnsSection } from './InvestmentReturns';
 
 export const INVESTMENT_YIELD_KEY = ['investments', 'yield'];
 
@@ -47,12 +48,22 @@ export function investmentYieldLine(y: InvestmentYield | null | undefined): stri
 }
 
 export function InvestmentsSheet({ onClose }: { onClose: () => void }) {
+  return (
+    <Sheet title={t('Investimentos')} onClose={onClose}>
+      <InvestmentsView />
+    </Sheet>
+  );
+}
+
+/** Corpo da tela: serve à folha de Mais › Gestão e à aba Investimentos de Relatórios. */
+export function InvestmentsView() {
   const q = useInvestmentYield();
   const y = q.data;
   const [key, setKey] = useState<PeriodKey>('month');
+  const [group, setGroup] = useState('');
   const p: InvestmentPeriod | null | undefined = y?.[key];
   return (
-    <Sheet title={t('Investimentos')} onClose={onClose}>
+    <>
       <div className="flex flex-col gap-3">
         {q.isLoading && <p className="text-sm text-muted">{t('Carregando…')}</p>}
         <FormError message={q.error?.message} />
@@ -107,29 +118,9 @@ export function InvestmentsSheet({ onClose }: { onClose: () => void }) {
                   : t('Desde a leitura de {d}.', { d: fullDate(p.fromDate) })}
               </span>
             </Card>
+            <ReturnsSection />
             <Evolution y={y} />
-            {y.groups.map((g) => (
-              <section key={g.group} className="flex flex-col gap-1" aria-label={g.group}>
-                <div className="flex items-center justify-between text-xs font-semibold text-muted uppercase">
-                  <span>{g.group}</span>
-                  <span className="num">{brl(g.totalCents)}</span>
-                </div>
-                <Card className="gap-0 p-0">
-                  {g.items.map((i) => (
-                    <div
-                      key={i.product}
-                      className="flex items-center justify-between gap-2 border-b border-line px-3 py-2 last:border-b-0"
-                    >
-                      <span className="min-w-0 flex-1 truncate text-sm">{i.product}</span>
-                      <span className="flex flex-col items-end">
-                        <span className="num text-sm font-semibold">{brl(i.cents)}</span>
-                        <Change c={i[key]} />
-                      </span>
-                    </div>
-                  ))}
-                </Card>
-              </section>
-            ))}
+            <Applications y={y} periodKey={key} group={group} setGroup={setGroup} />
             <p className="text-[11px] leading-snug text-muted">
               {t(
                 'Rendimento é a variação do valor menos o que você aportou e resgatou. Por aplicação aparece só a variação do valor, que inclui aportes e resgates dela. COE, CDB prefixado, Tesouro e previdência oscilam com o preço de mercado: uma queda não é necessariamente prejuízo. A leitura é diária, então os números podem ter até um dia de atraso.',
@@ -138,7 +129,68 @@ export function InvestmentsSheet({ onClose }: { onClose: () => void }) {
           </>
         )}
       </div>
-    </Sheet>
+    </>
+  );
+}
+
+function Applications({
+  y,
+  periodKey,
+  group,
+  setGroup,
+}: {
+  y: InvestmentYield;
+  periodKey: PeriodKey;
+  group: string;
+  setGroup: (g: string) => void;
+}) {
+  const key = periodKey;
+  const shown = group ? y.groups.filter((g) => g.group === group) : y.groups;
+  return (
+    <>
+      <span className="text-xs font-semibold text-muted uppercase">{t('Aplicações')}</span>
+      {y.groups.length > 1 && (
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('Grupo')}>
+          {['', ...y.groups.map((g) => g.group)].map((g) => (
+            <button
+              key={g || 'all'}
+              aria-pressed={group === g}
+              onClick={() => setGroup(g)}
+              className={cn(
+                'min-h-9 rounded-full border px-3 text-xs',
+                group === g ? 'border-brand bg-brand-bg font-semibold text-brand' : 'border-line',
+              )}
+            >
+              {g || t('Todos')}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="flex flex-col gap-3">
+        {shown.map((g) => (
+          <section key={g.group} className="flex flex-col gap-1" aria-label={g.group}>
+            <div className="flex items-center justify-between text-xs font-semibold text-muted uppercase">
+              <span>{g.group}</span>
+              <span className="num">{brl(g.totalCents)}</span>
+            </div>
+            <Card className="gap-0 p-0">
+              {g.items.map((i) => (
+                <div
+                  key={i.product}
+                  className="flex items-center justify-between gap-2 border-b border-line px-3 py-2 last:border-b-0"
+                >
+                  <span className="min-w-0 flex-1 truncate text-sm">{i.product}</span>
+                  <span className="flex flex-col items-end">
+                    <span className="num text-sm font-semibold">{brl(i.cents)}</span>
+                    <Change c={i[key]} />
+                  </span>
+                </div>
+              ))}
+            </Card>
+          </section>
+        ))}
+      </div>
+    </>
   );
 }
 

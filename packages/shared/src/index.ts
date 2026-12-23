@@ -51,3 +51,4 @@ export * from './reports';
 export * from './goals';
 export * from './timeline';
 export * from './investment-yield';
+export * from './investment-returns';

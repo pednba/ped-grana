@@ -592,6 +592,34 @@ export const automationRuns = sqliteTable(
 );
 
 /**
+ * Histórico de rentabilidade que o Itaú mostra (#25), um registro por mês: rentabilidade efetiva e ajustada em %,
+ * índices do mês (CDI, dólar, Ibovespa, inflação, poupança), quanto rendeu em centavos e os saldos bruto e líquido.
+ * `partialUntil` marca o mês corrente, ainda sem fechar (data até onde o banco calculou).
+ */
+export const investmentReturns = sqliteTable(
+  'investment_returns',
+  {
+    id: id(),
+    institution: text('institution').notNull(),
+    /** AAAA-MM. */
+    month: text('month').notNull(),
+    effectivePct: real('effective_pct'),
+    adjustedPct: real('adjusted_pct'),
+    cdiPct: real('cdi_pct'),
+    dollarPct: real('dollar_pct'),
+    ibovespaPct: real('ibovespa_pct'),
+    inflationPct: real('inflation_pct'),
+    savingsPct: real('savings_pct'),
+    yieldCents: integer('yield_cents'),
+    grossCents: integer('gross_cents'),
+    netCents: integer('net_cents'),
+    partialUntil: text('partial_until'),
+    ...stamps,
+  },
+  (t) => [uniqueIndex('investment_returns_month').on(t.institution, t.month)],
+);
+
+/**
  * Posição dos investimentos lida pelo robô (uma por leitura): total e, em `payload_json`, cada aplicação com o
  * grupo e o valor. Guarda o histórico para acompanhar a evolução depois.
  */
