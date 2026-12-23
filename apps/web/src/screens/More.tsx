@@ -112,6 +112,12 @@ export function More({
     <div className="flex flex-col gap-3">
       <MenuSection title={t('Gestão')}>
         <MenuRow
+          icon={<TrendingUp size={18} />}
+          label={t('Investimentos')}
+          hint={invHint}
+          onClick={() => setInvOpen(true)}
+        />
+        <MenuRow
           icon={<Bell size={18} />}
           label={t('Revisão')}
           hint={open ? tn(open, '{n} aberto', '{n} abertos') : t('nada aberto')}
@@ -132,24 +138,11 @@ export function More({
           onClick={() => setRecOpen(true)}
         />
         <MenuRow
-          icon={<TrendingUp size={18} />}
-          label={t('Investimentos')}
-          hint={invHint}
-          onClick={() => setInvOpen(true)}
-        />
-        <MenuRow
           icon={<Users size={18} />}
           label={t('Acerto com terceiros')}
           hint={tpHint}
           alert={!!tp?.suggestions.length}
           onClick={() => setThirds(true)}
-        />
-        <MenuRow
-          icon={<Sparkles size={18} />}
-          label={t('Categorização por IA')}
-          hint={aiHint}
-          alert={!!aiS?.enabled && !aiS.pending && aiS.candidates > 0}
-          onClick={() => setAiOpen(true)}
         />
       </MenuSection>
 
@@ -171,6 +164,13 @@ export function More({
           label={t('Pessoas, categorias e tags')}
           hint={t('quem é quem, a árvore de categorias, etiquetas')}
           onClick={() => setRegistry(true)}
+        />
+        <MenuRow
+          icon={<Sparkles size={18} />}
+          label={t('Categorização por IA')}
+          hint={aiHint}
+          alert={!!aiS?.enabled && !aiS.pending && aiS.candidates > 0}
+          onClick={() => setAiOpen(true)}
         />
       </MenuSection>
 
