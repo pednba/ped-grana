@@ -12,6 +12,7 @@
  */
 import { addDays, today, ulid } from '@ped/core';
 import { schema, withActor, type Db } from '@ped/db';
+import { sameMerchant } from '@ped/importers';
 import type { CaptureLinks } from '@ped/shared';
 import { and, eq, gte, inArray, isNotNull, isNull, lte, ne, or, sql } from 'drizzle-orm';
 import { applyHistory } from './categorize';
@@ -151,6 +152,8 @@ export function cardByApp(tx: Db, packageName: string, links = readCaptureLinks(
 
 /** Dias de diferença aceitos entre a notificação e a data da compra na fatura. */
 export const CAPTURE_MATCH_DAYS = 3;
+/** Dias aceitos entre o aviso e o mês da parcela; meio mês, para nunca alcançar duas parcelas seguidas. */
+export const INSTALLMENT_MATCH_DAYS = 15;
 
 type Capture = typeof captures.$inferSelect;
 
@@ -258,6 +261,38 @@ function billedCandidate(
     .all();
   const gap = (d: string | null) =>
     Math.abs(Date.parse(d ?? line.purchaseDate) - Date.parse(line.purchaseDate));
+  rows.sort((x, y) => gap(x.date) - gap(y.date) || x.id.localeCompare(y.id));
+  return rows[0]?.id ?? null;
+}
+
+/**
+ * Parcela que já veio da fatura e que o banco avisou de novo (#32; visto na troca do cartão): mesmo cartão,
+ * valor e estabelecimento, no mês da parcela. A data da compra não serve, porque é a da compra original.
+ */
+function billedInstallment(
+  tx: Db,
+  line: { cardId: string; amountCents: number; date: string; merchant: string },
+): string | null {
+  const rows = tx
+    .select({ id: transactions.id, date: transactions.competenceDate, desc: transactions.descriptionRaw })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.cardId, line.cardId),
+        eq(transactions.kind, 'installment'),
+        eq(transactions.direction, 'debit'),
+        eq(bankAmountSql, line.amountCents),
+        isNull(transactions.splitParentId),
+        isNotNull(transactions.statementId),
+        isNull(transactions.deletedAt),
+        sql`NOT ${capturedSql}`,
+        gte(transactions.competenceDate, addDays(line.date, -INSTALLMENT_MATCH_DAYS)),
+        lte(transactions.competenceDate, addDays(line.date, INSTALLMENT_MATCH_DAYS)),
+      ),
+    )
+    .all()
+    .filter((t) => sameMerchant(t.desc, line.merchant));
+  const gap = (d: string) => Math.abs(Date.parse(d) - Date.parse(line.date));
   rows.sort((x, y) => gap(x.date) - gap(y.date) || x.id.localeCompare(y.id));
   return rows[0]?.id ?? null;
 }
@@ -384,11 +419,12 @@ export function materializeCapture(tx: Db, c: Capture, links = readCaptureLinks(
   const date = today('America/Sao_Paulo', new Date(c.postedAt));
   // A fatura já trouxe esta compra (o robô leu antes de o aviso chegar): o aviso a confirma, não cria outra.
   if (!pix && target.cardId) {
-    const billed = billedCandidate(tx, {
-      cardId: target.cardId,
-      amountCents: c.amountCents,
-      purchaseDate: date,
-    });
+    const { cardId } = target;
+    const billed =
+      billedCandidate(tx, { cardId, amountCents: c.amountCents, purchaseDate: date }) ??
+      (c.merchant
+        ? billedInstallment(tx, { cardId, amountCents: c.amountCents, date, merchant: c.merchant })
+        : null);
     if (billed) return joinBilled(tx, c, billed);
   }
   const id = ulid();
@@ -481,7 +517,11 @@ export type MergeBefore = Pick<
   | 'descriptionRaw'
   | 'merchantId'
   | 'reconciliationStatus'
->;
+> &
+  // Ausentes nos lotes anteriores à fusão de parcelas (#32).
+  Partial<
+    Pick<typeof transactions.$inferSelect, 'installmentGroupId' | 'installmentNumber' | 'installmentTotal'>
+  >;
 
 export interface MergedEntry {
   transactionId: string;
@@ -503,6 +543,9 @@ function snapshot(tx: Db, id: string): MergeBefore {
       descriptionRaw: transactions.descriptionRaw,
       merchantId: transactions.merchantId,
       reconciliationStatus: transactions.reconciliationStatus,
+      installmentGroupId: transactions.installmentGroupId,
+      installmentNumber: transactions.installmentNumber,
+      installmentTotal: transactions.installmentTotal,
     })
     .from(transactions)
     .where(eq(transactions.id, id))
@@ -551,6 +594,37 @@ export function capturedCandidates(
     )
     .all()
     .map((r) => r.id);
+}
+
+/**
+ * Aviso do celular, ainda sem fatura, que pode ser esta parcela (#32): mesmo cartão, valor e estabelecimento,
+ * no mês da parcela. Só capturados: um lançamento manual com data longe da compra fica como está.
+ */
+export function capturedInstallmentCandidates(
+  tx: Db,
+  line: { cardId: string; amountCents: number; competenceDate: string; description: string },
+): string[] {
+  return tx
+    .select({ id: transactions.id, desc: transactions.descriptionRaw })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.cardId, line.cardId),
+        eq(transactions.kind, 'purchase'),
+        eq(transactions.direction, 'debit'),
+        eq(bankAmountSql, line.amountCents),
+        isNull(transactions.splitParentId),
+        isNull(transactions.statementId),
+        isNull(transactions.importBatchId),
+        isNull(transactions.deletedAt),
+        capturedSql,
+        gte(transactions.purchaseDate, addDays(line.competenceDate, -INSTALLMENT_MATCH_DAYS)),
+        lte(transactions.purchaseDate, addDays(line.competenceDate, INSTALLMENT_MATCH_DAYS)),
+      ),
+    )
+    .all()
+    .filter((t) => sameMerchant(t.desc, line.description))
+    .map((t) => t.id);
 }
 
 /**
@@ -606,6 +680,8 @@ export function mergeIntoCaptured(
     plasticId: string | null;
     /** Cartão da fatura, quando a compra tinha sido lançada no cartão padrão do app e era de outro. */
     cardId?: string;
+    /** Parcela da fatura: o lançamento passa a ser ela, no mês dela. */
+    installment?: { groupId: string; number: number; total: number; competenceDate: string };
   },
 ): MergeBefore {
   const before = snapshot(tx, capturedId);
@@ -614,7 +690,15 @@ export function mergeIntoCaptured(
       statementId: line.statementId,
       postingDate: line.postingDate,
       purchaseDate: line.purchaseDate,
-      competenceDate: line.purchaseDate,
+      competenceDate: line.installment?.competenceDate ?? line.purchaseDate,
+      ...(line.installment
+        ? {
+            kind: 'installment' as const,
+            installmentGroupId: line.installment.groupId,
+            installmentNumber: line.installment.number,
+            installmentTotal: line.installment.total,
+          }
+        : {}),
       descriptionRaw: line.description,
       merchantId: line.merchantId,
       ...(line.plasticId ? { plasticId: line.plasticId } : {}),

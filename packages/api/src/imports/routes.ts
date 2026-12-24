@@ -236,11 +236,16 @@ export function undoImport(db: Db, id: string, version: number): void {
     const blocker = undoBlocker(tx, batch);
     if (blocker) throw new HttpError(409, blocker);
     const stats = parseStats(batch.statsJson);
+    const mergedIds = (stats?.capturedMerged ?? []).map((m) => m.transactionId);
+    // Parcela fundida num aviso: o grupo dela também é recalculado, e só dá para saber qual é antes de soltar.
+    const mergedGroups = tx
+      .select({ g: transactions.installmentGroupId })
+      .from(transactions)
+      .where(and(inArray(transactions.id, mergedIds), sql`${transactions.installmentGroupId} IS NOT NULL`))
+      .all()
+      .map((r) => r.g!);
     unmergeCaptured(tx, stats?.capturedMerged ?? []);
-    syncSplitParts(
-      tx,
-      (stats?.capturedMerged ?? []).map((m) => m.transactionId),
-    );
+    syncSplitParts(tx, mergedIds);
 
     const txIds = tx
       .select({ id: transactions.id })
@@ -248,7 +253,7 @@ export function undoImport(db: Db, id: string, version: number): void {
       .where(and(eq(transactions.importBatchId, id), isNull(transactions.deletedAt)))
       .all()
       .map((t) => t.id);
-    const groups = new Set<string>();
+    const groups = new Set<string>(mergedGroups);
     for (let i = 0; i < txIds.length; i += 500) {
       const chunk = txIds.slice(i, i + 500);
       for (const g of tx

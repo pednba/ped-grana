@@ -16,7 +16,13 @@ import { plasticTreatment } from '../plastic-people';
 import { schema } from '@ped/db';
 import { normalizeMerchant, sameMerchant, type CardLine, type CardStatementFile } from '@ped/importers';
 import { and, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
-import { capturedCandidates, guessedCardCandidates, isCaptured, mergeIntoCaptured } from '../captured';
+import {
+  capturedCandidates,
+  capturedInstallmentCandidates,
+  guessedCardCandidates,
+  isCaptured,
+  mergeIntoCaptured,
+} from '../captured';
 import { HttpError } from '../errors';
 import { fold, ImportRun, linkCardPayment, NOW, sha256, ulid } from './common';
 
@@ -356,6 +362,34 @@ export function importCardStatement(run: ImportRun, f: CardStatementFile): CardT
     }
   });
 
+  // 1b) Pagamento já lançado nesta fatura com outro final: o banco passa a mostrar o final novo depois da troca
+  // do cartão, e a impressão digital muda (#32). Fica o lançamento que já existe.
+  for (const i of [...pending]) {
+    const l = f.lines[i]!;
+    if (l.kind !== 'card_payment') continue;
+    const same = tx
+      .select({ id: transactions.id })
+      .from(transactions)
+      .where(
+        and(
+          eq(transactions.statementId, statementId),
+          eq(transactions.kind, 'card_payment'),
+          eq(transactions.direction, l.amountCents < 0 ? 'credit' : 'debit'),
+          eq(transactions.amountCents, Math.abs(l.amountCents)),
+          eq(transactions.purchaseDate, l.purchaseDate),
+          isNull(transactions.deletedAt),
+          sql`${transactions.importBatchId} IS NOT NULL`,
+        ),
+      )
+      .all()
+      .find((t) => !statementTxIds.has(t.id));
+    if (!same) continue;
+    statementTxIds.add(same.id);
+    pending.splice(pending.indexOf(i), 1);
+    run.counts.known++;
+    run.lines.push(lineOut(l, { status: 'known' }));
+  }
+
   // 2) Débitos novos (e pagamentos), para que os créditos achem as compras.
   for (const i of pending) {
     const l = f.lines[i]!;
@@ -416,6 +450,38 @@ export function importCardStatement(run: ImportRun, f: CardStatementFile): CardT
       }
       groupsUsedHere.add(g.id);
       extra.installmentGroupId = g.id;
+
+      // O banco avisou a parcela no celular antes de ela aparecer na fatura (#32).
+      const competence = competenceDate(l.purchaseDate, number);
+      const captured = capturedInstallmentCandidates(tx, {
+        cardId: card.id,
+        amountCents: l.amountCents,
+        competenceDate: competence,
+        description: l.description,
+      }).filter((c) => !statementTxIds.has(c));
+      if (captured.length === 1) {
+        const capturedId = captured[0]!;
+        const raw = run.rawRecord(prints[i]!, 'xlsx', {
+          ...l,
+          cardId: card.id,
+          referenceMonth: f.referenceMonth,
+        });
+        const before = mergeIntoCaptured(tx, capturedId, {
+          rawRecordId: raw.id,
+          statementId,
+          postingDate,
+          purchaseDate: l.purchaseDate,
+          description: l.description,
+          merchantId: run.merchant(stripPrefix(l.description)),
+          plasticId: plasticFor(l)?.id ?? null,
+          installment: { groupId: g.id, number, total, competenceDate: competence },
+        });
+        statementTxIds.add(capturedId);
+        run.capturedMerged.push({ transactionId: capturedId, rawRecordId: raw.id, before });
+        run.counts.known++;
+        run.lines.push(lineOut(l, { status: 'known', link: 'compra capturada no celular' }));
+        continue;
+      }
     }
     if (l.kind === 'fee' || l.kind === 'interest' || (l.kind === 'iof' && /financ/i.test(l.description))) {
       run.feesCents += l.amountCents;
@@ -658,6 +724,7 @@ export function importCardStatement(run: ImportRun, f: CardStatementFile): CardT
       .all();
     for (const p of previous) {
       if (fileSet.has(p.fingerprint) || !p.fingerprint.startsWith('card:')) continue;
+      if (statementTxIds.has(p.id)) continue; // reconhecido por outra impressão digital (1b)
       const open = tx
         .select({ id: reviewQueue.id })
         .from(reviewQueue)
