@@ -266,6 +266,44 @@ describe('conector do Claude: o que ele faz', () => {
     expect(found.data.items[0]).toMatchObject({ description: 'Feira Inventada', amountReais: 43.21 });
   });
 
+  it('investimentos: posição, rendimento e histórico de rentabilidade, em reais e com filtro de meses', async () => {
+    // Números inventados.
+    const text = [
+      'Mês\tAjustada\tEfetiva\tCDI',
+      'novembro 2026\t0.90\t0.90\t1.00',
+      'outubro 2026\t0.70\t0.70\t1.00',
+      'Mês\tRendeu\tSaldo Bruto\tSaldo Líquido',
+      'novembro 2026\tR$ 900,00\tR$ 100.900,00\tR$ 90.000,00',
+      'outubro 2026\tR$ 700,00\tR$ 100.000,00\tR$ 89.000,00',
+    ].join('\n');
+    const imp = await c.app.inject({
+      method: 'POST',
+      url: '/api/investments/returns/import',
+      headers: csrf,
+      cookies: c.cookie,
+      payload: { text },
+    });
+    expect(imp.statusCode).toBe(200);
+    const client = await open('read');
+    const all = await call(client, 'investimentos', {});
+    expect(all.error, all.text).toBe(false);
+    expect(Object.keys(all.data)).toEqual(expect.arrayContaining(['posicao', 'rendimento', 'historico']));
+    expect(all.data.historico).toHaveLength(2);
+    const only = await call(client, 'investimentos', { visao: 'historico', desde: '2026-11' });
+    expect(Object.keys(only.data)).toEqual(['historico']);
+    expect(only.data.historico).toHaveLength(1);
+    expect(only.data.historico[0]).toMatchObject({
+      month: '2026-11',
+      effectivePct: 0.9,
+      cdiPct: 1,
+      yieldReais: 900,
+      grossReais: 100900,
+      netReais: 90000,
+    });
+    const pos = await call(client, 'investimentos', { visao: 'posicao' });
+    expect(Object.keys(pos.data)).toEqual(['posicao']);
+  });
+
   it('categoriza, registra o Claude na auditoria e desfaz', async () => {
     const client = await open('write');
     const cats = (await call(client, 'cadastros')).data.categorias as { id: string }[];

@@ -14,6 +14,8 @@ import { buildDashboard, listInstallmentPlans } from './dashboard';
 import { HttpError } from './errors';
 import { listGoals } from './goals';
 import { listStatements } from './imports/routes';
+import { investmentReturns } from './investment-returns';
+import { investmentYield } from './investment-yield';
 import { latestPosition } from './investments';
 import { listRecurrences } from './recurrences';
 import { listAccounts, listCards, listPeople, categoryTree } from './registry';
@@ -254,8 +256,33 @@ export function buildMcpTools({ db, grant, onError }: McpContext): McpServer {
     false,
     () => settlement(db),
   );
-  tool('investimentos', 'Investimentos', 'Última posição lida dos investimentos.', z.object({}), false, () =>
-    latestPosition(db),
+  tool(
+    'investimentos',
+    'Investimentos e rentabilidade',
+    'Investimentos do Itaú. "posicao": última leitura diária do robô, por aplicação. "rendimento": quanto rendeu no ' +
+      'mês, em 12 meses e desde o início (valor menos aportes e resgates), variação por aplicação e evolução mensal ' +
+      '(aplicações oscilam com o mercado: queda não é necessariamente prejuízo). "historico": rentabilidade oficial ' +
+      'mês a mês colada do Itaú (carteira efetiva e ajustada, CDI, % do CDI, inflação, poupança, dólar, Ibovespa, ' +
+      'quanto rendeu, saldo bruto e líquido) e a conferência do fechamento (rendimento estimado pela leitura do robô × ' +
+      'oficial). Percentuais vêm em %, não em fração. Sem "visao" devolve as três.',
+    z.object({
+      visao: z.enum(['posicao', 'rendimento', 'historico', 'tudo']).default('tudo'),
+      desde: ym.optional().describe('Histórico: só meses a partir deste (AAAA-MM)'),
+      ate: ym.optional().describe('Histórico: só meses até este (AAAA-MM)'),
+    }),
+    false,
+    (a) => {
+      const all = a.visao === 'tudo';
+      const out: Record<string, unknown> = {};
+      if (all || a.visao === 'posicao') out.posicao = latestPosition(db);
+      if (all || a.visao === 'rendimento') out.rendimento = investmentYield(db);
+      if (all || a.visao === 'historico') {
+        out.historico = investmentReturns(db).months.filter(
+          (m) => (!a.desde || m.month >= a.desde) && (!a.ate || m.month <= a.ate),
+        );
+      }
+      return out;
+    },
   );
 
   tool(
