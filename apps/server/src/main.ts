@@ -23,6 +23,7 @@ const mcp =
 
 const app = await buildServer({
   mcp,
+  lead3tUrl: env.PED_LEAD3T_URL || undefined,
   dataDir: resolve(env.PED_DATA_DIR ?? 'data'),
   // Pasta dos backups automáticos (ex.: uma pasta sincronizada com o Drive; os arquivos já saem cifrados).
   backupDir: env.PED_BACKUP_DIR ? resolve(env.PED_BACKUP_DIR) : undefined,

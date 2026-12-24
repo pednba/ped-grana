@@ -36,6 +36,8 @@ import {
 } from './Devices';
 import { androidAppVersion, androidFromStore } from '@ped/shared';
 import { BackupSheet } from './Backup';
+import { Lead3tLogo } from '@/components/Lead3tLogo';
+import { Lead3tSheet } from './Lead3t';
 import { ConnectorSheet } from './Connector';
 import { InvestmentsSheet, investmentYieldLine, useInvestmentYield } from './Investments';
 import { LoginProtectionSheet } from './LoginProtection';
@@ -65,6 +67,7 @@ export function More({
   const [backup, setBackup] = useState(!!driveResult);
   const [timelineOpen, setTimelineOpen] = useState(false);
   const [connectorOpen, setConnectorOpen] = useState(false);
+  const [lead3tOpen, setLead3tOpen] = useState(false);
   const timeline = useTimeline();
   const [theme, setThemeState] = useState<Theme>(getTheme());
   const [rules, setRules] = useState(false);
@@ -187,6 +190,12 @@ export function More({
           hint={t('perguntar e categorizar pelo Claude')}
           onClick={() => setConnectorOpen(true)}
         />
+        <MenuRow
+          icon={<Lead3tLogo size={20} />}
+          label={t('Conector Lead3T')}
+          hint={t('enviar lançamentos escolhidos para o Lead3T')}
+          onClick={() => setLead3tOpen(true)}
+        />
       </MenuSection>
 
       <MenuSection title={t('Dados')}>
@@ -231,6 +240,7 @@ export function More({
         <BackupSheet onClose={() => setBackup(false)} onSignedOut={onSignedOut} driveResult={driveResult} />
       )}
       {connectorOpen && <ConnectorSheet onClose={() => setConnectorOpen(false)} />}
+      {lead3tOpen && <Lead3tSheet onClose={() => setLead3tOpen(false)} />}
       {timelineOpen && <TimelineSheet onClose={() => setTimelineOpen(false)} />}
       {rules && <RulesSheet onClose={() => setRules(false)} />}
       {transfers && <TransfersSheet onClose={() => setTransfers(false)} />}

@@ -47,6 +47,7 @@ import { registerDevices, reparseCaptures } from './devices';
 import { registerAutomation } from './automation';
 import { registerDesktopUpdate } from './desktop-update';
 import { registerDrive } from './drive';
+import { registerLead3t } from './lead3t';
 import { registerBulkUndo } from './bulk-undo';
 import { registerTimeline, type PlacesFetch } from './timeline';
 import { Turnstile, TurnstileVerifyError } from './turnstile';
@@ -99,6 +100,8 @@ export interface ServerOptions {
   aiAsk?: AiAskFactory;
   /** Conector do Claude (MCP); sem isto, nada dele existe. O servidor público fica em `app.mcpPublic`. */
   mcp?: McpOptions;
+  /** Endereço do Lead3T para o conector (padrão: o de produção). */
+  lead3tUrl?: string;
 }
 
 const COOKIE = 'ped_session';
@@ -384,6 +387,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   }
 
   const drive = registerDrive(app, () => db, requireAuth, backupDir, opts.dataDir);
+  const lead3t = registerLead3t(app, () => db, requireAuth, opts.dataDir, opts.lead3tUrl);
 
   // Backup automático: confere de hora em hora; cria um se o último automático tem mais de 24 h.
   function autoBackup() {
@@ -429,6 +433,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
       app.log.error({ event: 'history', err: (e as Error).message }, 'falha ao aplicar o histórico');
     }
     recurrencesNow();
+    lead3t.kick();
   }
   // Recorrências (4.2): na abertura e logo depois de importações, capturas e edições de lançamentos.
   function recurrencesNow() {
@@ -455,6 +460,8 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
     recurrenceTimer = setTimeout(() => {
       recurrenceTimer = null;
       recurrencesNow();
+      // Conector Lead3T: depois que os pares entre contas próprias já foram reconhecidos.
+      lead3t.kick();
     }, 1500);
     recurrenceTimer.unref();
   });
@@ -634,6 +641,7 @@ export async function buildServer(opts: ServerOptions): Promise<FastifyInstance>
   app.addHook('onClose', async () => {
     clearInterval(timer);
     clearInterval(aiTimer);
+    lead3t.stop();
     if (recurrenceTimer) clearTimeout(recurrenceTimer);
     db?.$client.close();
     db = null;

@@ -1,0 +1,65 @@
+/** Inglês: conector Lead3T (Mais › Dispositivos). Chave = texto original em português. */
+export default {
+  Continuar: 'Continue',
+  Créditos: 'Credits',
+  Desconectado: 'Disconnected',
+  'Conector Lead3T': 'Lead3T connector',
+  'enviar lançamentos escolhidos para o Lead3T': 'send the transactions you choose to Lead3T',
+  'Envie para o Lead3T só os lançamentos que você escolher, a cada importação.':
+    'Send Lead3T only the transactions you choose, after each import.',
+  'Código de conexão': 'Connection code',
+  'O código é gerado no Lead3T, em Segurança › Apps conectados.':
+    'The code is created in Lead3T, under Security › Connected apps.',
+  'Vai enviar para: {name}': 'Will send to: {name}',
+  '{host}. O Lead3T não consegue ler nada do seu PED Grana.':
+    '{host}. Lead3T cannot read anything from your PED Grana.',
+  'O que enviar': 'What to send',
+  'dão baixa nas faturas do Lead3T': 'settle invoices in Lead3T',
+  'na próxima etapa': 'coming next',
+  'De onde': 'From',
+  'Nunca enviados': 'Never sent',
+  'Créditos em nome do titular. Se o banco não mostra quem pagou, o crédito espera você liberar.':
+    'Credits in the account holder’s name. If the bank does not show who paid, the credit waits for you to release it.',
+  'Ver a prévia': 'See the preview',
+  'Prévia do envio': 'Preview',
+  'Prévia do primeiro envio': 'Preview of the first delivery',
+  '1 crédito': '1 credit',
+  '{n} créditos': '{n} credits',
+  '1 correção': '1 correction',
+  '{n} correções': '{n} corrections',
+  '{total} desde {date}, de {accounts}': '{total} since {date}, from {accounts}',
+  'Vão ({n})': 'Going ({n})',
+  'Ficam ({n})': 'Staying ({n})',
+  'Nenhum crédito aqui.': 'No credits here.',
+  'Rendimentos, resgates, estornos, cashback e salário também não vão.':
+    'Yields, redemptions, refunds, cashback and salary are not sent either.',
+  'Vão só dia, valor, pagador e descrição. Saldo e categorias não saem daqui.':
+    'Only the date, amount, payer and description are sent. Balances and categories stay here.',
+  'Conectar e enviar': 'Connect and send',
+  'Salvar e enviar': 'Save and send',
+  'liberado por você': 'released by you',
+  'em seu nome, nunca vai': 'in your name, never sent',
+  'o banco não mostra quem pagou': 'the bank does not show who paid',
+  'nome cortado, pode ser o seu': 'truncated name, may be yours',
+  Liberar: 'Release',
+  Segurar: 'Hold back',
+  'Ligado ao {name}': 'Connected to {name}',
+  'Créditos de {accounts}, desde {date}': 'Credits from {accounts}, since {date}',
+  'Tentar agora': 'Try now',
+  '1 crédito espera você liberar': '1 credit is waiting for your release',
+  '{n} créditos esperam você liberar': '{n} credits are waiting for your release',
+  'Mudar o que enviar': 'Change what is sent',
+  Envios: 'Deliveries',
+  'Nada enviado ainda.': 'Nothing sent yet.',
+  'primeiro envio': 'first delivery',
+  'ficou na fila desde {when}': 'queued since {when}',
+  'crédito retirado, o Lead3T foi avisado': 'credit withdrawn, Lead3T was told',
+  'O envio acontece quando você importa, com o app aberto. O que falhar entra na fila e vai na próxima.':
+    'Delivery happens when you import, with the app open. Anything that fails is queued and goes next time.',
+  'Toque de novo para desconectar': 'Tap again to disconnect',
+  'Nada mais é enviado. O que o Lead3T já recebeu continua lá.':
+    'Nothing else is sent. What Lead3T already received stays there.',
+  'O Lead3T não respondeu. Para encerrar o acesso lá também, revogue o PED Grana em Segurança › Apps conectados.':
+    'Lead3T did not answer. To end the access there too, revoke PED Grana under Security › Connected apps.',
+  'Conectar de novo': 'Connect again',
+};

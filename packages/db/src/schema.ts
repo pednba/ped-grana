@@ -541,6 +541,30 @@ export const secrets = sqliteTable('secrets', {
   updatedAt: text('updated_at').notNull().default(now),
 });
 
+/** Conector Lead3T: o que já foi enviado de cada crédito e o que a pessoa liberou. */
+export const lead3tItems = sqliteTable('lead3t_items', {
+  /** Sem chave estrangeira: o crédito pode sumir, e o Lead3T ainda precisa ser avisado. */
+  transactionId: text('transaction_id').primaryKey(),
+  /** Crédito sem pagador identificado que a pessoa mandou enviar. */
+  releasedAt: text('released_at'),
+  /** Exatamente o que o Lead3T recebeu; nulo se nunca foi (ou se foi retirado de lá). */
+  payloadJson: text('payload_json'),
+  /** Conexão nova: manda de novo mesmo sem mudança (o Lead3T não duplica). */
+  resend: integer('resend', { mode: 'boolean' }).notNull().default(false),
+  sentAt: text('sent_at'),
+});
+
+/** Conector Lead3T: um registro por envio entregue. */
+export const lead3tLog = sqliteTable('lead3t_log', {
+  id: id(),
+  at: text('at').notNull().default(now),
+  created: integer('created').notNull(),
+  updated: integer('updated').notNull(),
+  removed: integer('removed').notNull(),
+  first: integer('first', { mode: 'boolean' }).notNull().default(false),
+  queuedSince: text('queued_since'),
+});
+
 /** Append-only: triggers bloqueiam UPDATE e DELETE. */
 export const auditLog = sqliteTable(
   'audit_log',

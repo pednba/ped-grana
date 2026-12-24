@@ -24,7 +24,7 @@ export const TRANSFER_ACTOR = 'system';
 /** Tipos que podem ser a perna de uma transferência entre contas (além do que já está como transferência). */
 const TRANSFER_KINDS = ['transfer_in', 'transfer_out', 'pix_in', 'pix_out', 'other'];
 
-const nameKey = (s: string) =>
+export const nameKey = (s: string) =>
   foldText(s)
     .toUpperCase()
     .replace(/\(.*?\)/g, ' ')
@@ -80,7 +80,7 @@ function sameAbbreviated(c: string[], n: string[]): boolean {
 }
 
 /** Nomes dos titulares (pessoas "titular" ativas ou donas de conta), com pelo menos nome e sobrenome. */
-function holderNames(db: Db): string[] {
+export function holderNames(db: Db): string[] {
   const owners = new Set(
     db
       .select({ id: accounts.ownerPersonId })

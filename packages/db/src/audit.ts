@@ -33,7 +33,7 @@ export function auditTriggerSql(): string[] {
     const cfg = getTableConfig(t);
     if (NOT_AUDITED.has(cfg.name)) continue;
     const cols = cfg.columns.map((c) => c.name);
-    const pk = cfg.primaryKeys[0]?.columns.map((c) => c.name) ?? [];
+    const pk = (cfg.primaryKeys[0]?.columns ?? cfg.columns.filter((c) => c.primary)).map((c) => c.name);
     const json = (row: 'NEW' | 'OLD') => `json_object(${cols.map((c) => `'${c}', ${row}.${c}`).join(', ')})`;
     const ins = (action: string, before: string, after: string, row: 'NEW' | 'OLD') =>
       `INSERT INTO audit_log (entity, entity_id, action, before_json, after_json, actor) VALUES ('${cfg.name}', ${entityIdExpr(row, cols, pk)}, '${action}', ${before}, ${after}, ${actor});`;

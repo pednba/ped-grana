@@ -32,6 +32,7 @@ export const CSRF_HEADER = 'x-ped-request';
 
 export * from './backup';
 export * from './drive';
+export * from './lead3t';
 export * from './turnstile';
 export * from './registry';
 export * from './imports';
